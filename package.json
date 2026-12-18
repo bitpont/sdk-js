@@ -1,0 +1,37 @@
+{
+  "name": "@bitpont/sdk",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Bitpont API client for Node.js, with TypeScript declarations and zero runtime dependencies.",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bitpont/sdk-js.git"
+  },
+  "homepage": "https://www.bitpont.com/developers/sdk/",
+  "bugs": "https://github.com/bitpont/sdk-js/issues",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./bitpont-client.d.mts",
+      "import": "./bitpont-client.mjs"
+    }
+  },
+  "types": "./bitpont-client.d.mts",
+  "files": [
+    "bitpont-client.mjs",
+    "bitpont-client.d.mts",
+    "CHANGELOG.md",
+    "examples/"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "example": "node examples/markets.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

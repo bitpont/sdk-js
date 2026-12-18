@@ -1,2 +1,42 @@
-# sdk-js
-JavaScript and TypeScript SDK for the Bitpont API. Server-side Node.js client with no runtime dependencies.
+# Bitpont SDK for JavaScript and TypeScript
+
+Read market data and integrate the [Bitpont API](https://www.bitpont.com/developers/api-reference/) from Node.js. The JavaScript client and matching declarations ship together. No runtime dependencies.
+
+## Read your first market
+
+Use Node.js 24 or newer. Install the tagged source from GitHub.
+
+```sh
+npm install github:bitpont/sdk-js#v0.1.0
+```
+
+Save this as `markets.mjs`, then run `node markets.mjs`. Public market discovery requires no API key or wallet.
+
+```js
+import { BitpontClient } from '@bitpont/sdk'
+
+const api = new BitpontClient({ publicAccess: true, retries: 0 })
+const result = await api.read('gmx.markets', {})
+console.log(result.state, result.observedAt)
+if (result.state === 'available') console.log(result.data.network)
+```
+
+The [complete example](examples/markets.mjs) prints network, symbol, address and observation time for each available market. In a checkout, run `node examples/markets.mjs` to make one public request. A market symbol alone can refer to several addresses.
+
+## Handle responses
+
+- Check `state` before using data. Check `observedAt` against your freshness needs, including when a response was cached. Keep amounts in base units as strings.
+- Inspect `BitpontApiError.code`, `status`, `requestId` and `retryAfterSeconds` for failures. The default allows one retry for eligible reads after explicitly retryable HTTP 429, 502, 503 or 504 responses.
+- Keep API keys on the server. Public mode generates a private workspace identifier. Avoid logging request headers. Review [permissions and recovery](https://www.bitpont.com/developers/errors/) before using account operations. If a submission loses its acknowledgement, look up the original ticket or transaction before taking any further action.
+
+## Develop
+
+```sh
+node --test
+npm ci --ignore-scripts
+npm run typecheck
+```
+
+Runtime tests use a mock transport. Type checking uses TypeScript 5.9.3. The package contains the [published SDK files](https://www.bitpont.com/developers/sdk/) unchanged, plus packaging, tests and a runnable example. Package versions track releases of this repository independently of the API revision.
+
+Read the [integration license](LICENSE) and [contributor guide](CONTRIBUTING.md).
