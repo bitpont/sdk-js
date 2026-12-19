@@ -1,0 +1,36 @@
+# USDC invoice check
+
+A customer wants to send 100 USDC from Arbitrum. Will the quoted minimum on Base cover a 99.50 USDC invoice? Compare the two amounts locally, change the target without another API call and open the matching [Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/) or [Ethereum](https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/) route for review.
+
+## Run locally
+
+Use Node.js 24.2 or newer and the current repository checkout. No install, API key, wallet or hosted service of your own is needed.
+
+```sh
+git clone https://github.com/bitpont/sdk-js.git
+cd sdk-js
+node examples/bridge-invoice/server.mjs
+```
+
+Open the loopback address printed in the terminal. Select **Request estimate** to make one public SDK request. Try changing just the invoice target, then change the send amount. The second change clears the quote. Stop the local server with Ctrl+C.
+
+## Read the result
+
+- The comparison uses the destination minimum, in millionths of a USDC. If the minimum is 99.499999 USDC, a 99.50 target is short by 0.000001 USDC, even if the estimated output is higher.
+- The Bitpont input fee is shown separately. Do not subtract it again from the quoted minimum. An additional ETH fee and network gas are separate from the USDC comparison.
+- A quote can have a valid expiry time and unknown observation freshness. Review the current route, token addresses, recipient and fees on Bitpont. The link opens a market page. It carries no invoice or wallet data and does not lock the quote.
+- This example handles direct deBridge quotes only. It stops on warnings, mismatched token identities, unexpected fees and expired responses. If no direct quote is available, the app leaves the amounts blank. A quote provides no proof of payment.
+
+## Adapt the code
+
+[server.mjs](server.mjs) binds to 127.0.0.1 and calls the Node SDK. Keep it local. It accepts a send amount and one of two destinations. The invoice target stays in the browser. The server sends no source wallet, recipient or invoice metadata. [quote.mjs](quote.mjs) checks the source, destination, amount and fee terms before returning display fields. [amounts.mjs](amounts.mjs) performs the comparison with integers.
+
+Check the [issuer's USDC addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses) before changing a network. Run `node --test test/bridge-invoice.test.mjs` from the repository root for offline examples of shortfalls, unavailable routes and rate limits.
+
+## Inspect the matching MCP tool
+
+[Connect a client](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) to `https://www.bitpont.com/api/v1/mcp`. Keep tool approvals on. The bridge quote tool can accept wallet-bound inputs, so use this schema-only exercise.
+
+> Use bitpont_getTool to inspect bitpont_bridgeQuote. Show the required inputs, units and optional wallet fields. Stop after inspecting the schema. Do not request a quote or prepare a transaction.
+
+[API reference](https://www.bitpont.com/developers/api-reference/) · [Discuss a payments integration](https://www.bitpont.com/business/#partner-start)

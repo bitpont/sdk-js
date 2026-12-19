@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>USDC invoice check</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <header>
+    <a class="wordmark" href="https://www.bitpont.com/" target="_blank" rel="noopener">bitpont</a>
+    <span>Developer examples</span>
+    <a href="https://www.bitpont.com/developers/sdk/" target="_blank" rel="noopener">SDK guide</a>
+  </header>
+  <main>
+    <h1>USDC invoice check</h1>
+    <p>Compare the minimum arrival amount on a bridge quote with a payment target.</p>
+    <div class="columns">
+      <form id="form" autocomplete="off">
+        <h2>Transfer details</h2>
+        <div class="route">
+          <div><small>From</small><strong>Arbitrum</strong></div>
+          <span aria-hidden="true">→</span>
+          <label><small>To</small><select id="destination"><option value="base">Base</option><option value="ethereum">Ethereum</option></select></label>
+        </div>
+        <label for="send">Send amount</label>
+        <div class="amount"><input id="send" value="100" inputmode="decimal" maxlength="16" required><span>USDC</span></div>
+        <label for="due">Invoice target</label>
+        <div class="amount"><input id="due" value="99.50" inputmode="decimal" maxlength="16" required><span>USDC</span></div>
+        <button id="submit" type="submit">Request estimate</button>
+        <small>The invoice target stays in this tab. Edit it to compare again without a new request.</small>
+      </form>
+      <section aria-labelledby="heading">
+        <div class="section-top"><h2 id="heading">Minimum received</h2><span id="badge">Preview</span></div>
+        <div aria-live="polite">
+          <div id="minimum">—</div>
+          <p id="status">Request a quote to see the difference.</p>
+        </div>
+        <dl>
+          <div><dt>Estimated output</dt><dd id="estimate">—</dd></div>
+          <div><dt>Bitpont fee in input</dt><dd id="fee">—</dd></div>
+          <div><dt>Extra source fee</dt><dd id="extra">—</dd></div>
+          <div><dt>Data freshness</dt><dd id="freshness">—</dd></div>
+          <div><dt>Quote expires in</dt><dd id="expiry">—</dd></div>
+        </dl>
+        <a id="open" target="_blank" rel="noopener" hidden>Review route on Bitpont</a>
+        <small>Direct deBridge quote · 0.50% slippage setting. Network gas is separate. A quote cannot confirm payment or guarantee delivery.</small>
+      </section>
+    </div>
+    <footer><span>No wallet connection or transaction.</span><nav><a href="https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/" target="_blank" rel="noopener">Connect MCP</a><a href="https://www.bitpont.com/business/#partner-start" target="_blank" rel="noopener">Partner access</a></nav></footer>
+  </main>
+</body>
+</html>

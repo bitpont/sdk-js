@@ -25,6 +25,10 @@ if (result.state === 'available') console.log(result.data.network)
 
 The [complete example](examples/markets.mjs) prints network, symbol, address and observation time for each available market. In a checkout, run `node examples/markets.mjs` to make one public request. A market symbol alone can refer to several addresses.
 
+## Check a USDC invoice in your browser
+
+From the repository root with Node.js 24.2+, run `node examples/bridge-invoice/server.mjs`. Open the local URL and request an Arbitrum to Base or Ethereum estimate. The [invoice example](examples/bridge-invoice/) compares the quoted minimum with a target that stays in your browser. Review the matching [Bitpont bridge route](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/) without sending funds.
+
 ## Handle responses
 
 - Check `state` before using data. Check `observedAt` against your freshness needs, including when a response was cached. Keep amounts in base units as strings.

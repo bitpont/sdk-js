@@ -1,0 +1,52 @@
+* { box-sizing:border-box }
+:root { font:16px/1.5 system-ui,sans-serif; color:#152b37; background:#f3f6f7; font-variant-numeric:tabular-nums }
+body,h1,h2,p,dl,dd { margin:0 }
+header,footer,.amount,.section-top,dl div,nav,.route { display:flex; align-items:center; justify-content:space-between; gap:1rem }
+header { padding:18px max(5%,(100% - 960px)/2); border-bottom:1px solid #dfe6e9; background:#fff }
+a { color:#005f64; text-decoration:none; font-weight:650 }
+a:hover { text-decoration:underline }
+header,footer,small { font-size:14px; color:#526772 }
+header span { margin-right:auto }
+.wordmark { font-size:25px; letter-spacing:-1.3px; font-weight:800; color:#132e39 }
+main { width:min(90%,960px); margin:clamp(28px,6vh,70px) auto }
+h1 { font-size:clamp(29px,4vw,44px); letter-spacing:-.04em; line-height:1.15 }
+h1+p { margin:10px 0 28px; color:#4e646e }
+.columns { display:grid; grid-template-columns:1fr 1.15fr; gap:18px }
+form,section { min-width:0; border-radius:20px; padding:clamp(20px,3vw,34px) }
+form { background:#fff; border:1px solid #dce5e8 }
+h2 { font-size:19px; letter-spacing:-.025em }
+.route { margin:19px 0 24px; padding:14px 16px; background:#f2f6f7; border-radius:12px }
+.route small,.route strong { display:block }
+.route span { color:#59737b; font-size:22px }
+select,button,input { font:inherit; border:0; color:inherit; background:none }
+select,button { font-weight:650; cursor:pointer }
+form>label { font-size:14px; font-weight:600 }
+.amount { margin:6px 0 16px; border:1px solid #c7d4da; border-radius:10px; padding:10px 14px; font-weight:650 }
+.amount:focus-within { outline:2px solid teal }
+.amount span { font-size:13px; color:#50666e }
+input { min-width:0; width:100%; font-size:20px; outline:none }
+button, #open { margin:6px 0 13px; background:#00675e; color:white; width:100%; text-align:center; border-radius:10px; padding:13px }
+button:hover { background:#00524c }
+button:disabled { opacity:.65; cursor:progress }
+section { background:#102f3c; color:#f1fcfc; overflow-wrap:anywhere }
+section small,dt { color:#bbd1da }
+small { display:block; line-height:1.5 }
+#badge { font-size:12px; border:1px solid #547783; border-radius:20px; padding:4px 11px }
+#minimum { font-size:clamp(25px,3.2vw,39px); margin-top:21px; font-weight:660; letter-spacing:-.04em }
+#status { color:#f1fcfc }
+#status.shortfall { color:#ffca9b }
+dl { margin:21px 0; font-size:14px }
+dl div { border-top:1px solid #30505b; padding:9px 0 }
+dd { font-weight:600; text-align:right }
+#open:not([hidden]) { display:block; background:#98f0cb; color:#12362f }
+footer { margin-top:22px; flex-wrap:wrap }
+@media(max-width:780px) {
+  .columns { grid-template-columns:1fr }
+  header span { display:none }
+  main { max-width:540px }
+  footer { gap:8px }
+}
+@media(max-width:360px) {
+  .route { padding:10px; gap:4px }
+  nav { flex-wrap:wrap }
+}
