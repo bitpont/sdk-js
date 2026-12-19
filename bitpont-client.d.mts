@@ -1599,7 +1599,14 @@ export class BitpontApiError extends Error {status:number;code:string;requestId:
 export interface BatchPage {offset:number;nextOffset:number;total:number;requestId:string;complete:boolean;results:BatchItem[];}
 export class BitpontClient {
  readonly workspace?:string;
- constructor(options?:{workspace?:string;apiKey?:string;publicAccess?:boolean;baseUrl?:string;timeoutMs?:number;retries?:0|1|2;fetchImpl?:typeof fetch});
+ readonly baseUrl:'https://www.bitpont.com/api/v1';
+ constructor(options?:{
+  workspace?:string;apiKey?:string;publicAccess?:boolean;
+  baseUrl?:'https://www.bitpont.com/api/v1'|'https://www.bitpont.com/api/v1/';
+  timeoutMs?:number;retries?:0|1|2;
+  /** Trusted test transport only. It receives complete headers and request bodies. */
+  fetchImpl?:typeof fetch;
+ });
  integrationManifest(options?:RequestOptions):Promise<Record<string,unknown>>;
  agent<K extends keyof AgentWorkflowOutputs>(operation:K,input:AgentInputs[K],options?:RequestOptions):Promise<{requestId:string;data:AgentWorkflowOutputs[K]}>;
  agent<K extends keyof SolanaSwapOutputs>(operation:K,input:AgentInputs[K],options?:RequestOptions):Promise<{requestId:string;data:SolanaSwapOutputs[K]}>;

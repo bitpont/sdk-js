@@ -136,3 +136,74 @@ test('pagination follows an opaque cursor once and stops at null', async () => {
   assert.equal(query.get('cursor'), cursor)
   assert.equal(query.get('network'), 'ethereum')
 })
+
+const hosted = 'https://www.bitpont.com/api/v1'
+
+test('only the canonical API endpoint is accepted and configuration is immutable', () => {
+  const mock = async () => assert.fail('Unexpected request')
+  for (const baseUrl of [undefined, hosted, hosted + '/']) {
+    const client = new BitpontClient({baseUrl, fetchImpl: mock})
+    assert.equal(client.baseUrl, hosted)
+    assert.throws(() => { client.baseUrl = 'https://example.invalid/api/v1' }, TypeError)
+    assert.throws(() => Object.defineProperty(client, 'baseUrl', {value:'other'}), TypeError)
+    assert.throws(() => { client.fetchImpl = fetch }, TypeError)
+  }
+  for (const baseUrl of ['https://example.invalid/api/v1', 'http://127.0.0.1/api/v1',
+    'http://localhost:8788/api/v1', hosted + '?custom=1', hosted + '#test',
+    'https://user@www.bitpont.com/api/v1', 'https://www.bitpont.com:8443/api/v1',
+    'https://www.bitpont.com/other/api/v1', null]) {
+    assert.throws(() => new BitpontClient({baseUrl,fetchImpl:mock}), /Bitpont API/)
+  }
+  assert.throws(() => new BitpontClient({fetchImpl:null}), TypeError)
+})
+
+test('keyed and workspace requests keep the official URL and reject redirects', async () => {
+  const apiKey = 'a'.repeat(32)
+  const workspace = 'b'.repeat(64)
+  for (const options of [{apiKey}, {workspace}]) {
+    const seen = []
+    const client = new BitpontClient({...options, fetchImpl: async (url, init) => {
+      seen.push({url, init})
+      return Response.json({requestId:'synthetic'})
+    }})
+    await client.resources()
+    await client.quoteSwap({})
+    await client.agent('bridgeQuote', {})
+    assert.deepEqual(seen.map(r => r.url), [
+      hosted + '/resources', hosted + '/quotes/evm-swap', hosted + '/agent/bridge/quote'
+    ])
+    for (const {init} of seen) {
+      assert.equal(init.redirect, 'error')
+      const headers = new Headers(init.headers)
+      assert.equal(headers.get('Authorization'), options.apiKey ? 'Bearer ' + apiKey : null)
+      assert.equal(headers.get('X-Bitpont-Workspace'), options.workspace ?? null)
+    }
+  }
+})
+
+test('redirect responses cannot produce a result or a retry', async () => {
+  for (const response of [
+    Response.redirect('https://example.invalid/', 307),
+    Object.defineProperty(Response.json({}), 'redirected', {value:true}),
+    Object.defineProperty(Response.json({}), 'url', {value:'https://example.invalid/api/v1/resources'})
+  ]) {
+    const {client,requests} = stub(response)
+    await assert.rejects(client.resources(), {code:'UNEXPECTED_REDIRECT'})
+    assert.equal(requests.length, 1)
+  }
+})
+
+test('path normalization cannot change the approved route or move the request to another host', async () => {
+  const {client,requests} = stub(Response.json({}))
+  for (const path of ['//example.invalid/api/v1', '/read/..', '/read/.', '/read/%2E%2E',
+    '/resources#other', '/resources\\other', 'https://example.invalid/api/v1']) {
+    await assert.rejects(client.request(path), /Unsupported Bitpont API request/)
+  }
+  assert.equal(requests.length, 0)
+  const cursor = 'a+b=/&target=https://example.invalid/#fragment'
+  await client.read('pendle.markets', {network:'ethereum',cursor})
+  const url = new URL(requests[0].url)
+  assert.equal(url.origin + url.pathname, hosted + '/read/pendle.markets')
+  assert.equal(url.searchParams.get('cursor'), cursor)
+  assert.equal(requests.length, 1)
+})

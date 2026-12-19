@@ -10,3 +10,10 @@ void client.batchAll([{ id: 'aave', resource: 'aave.account', params: {
 client.read('gmx.typo', {})
 // @ts-expect-error The client bounds retries to 0, 1 or 2.
 new BitpontClient({ retries: 5 })
+const hosted: 'https://www.bitpont.com/api/v1' = client.baseUrl
+new BitpontClient({ baseUrl: hosted })
+new BitpontClient({ baseUrl: 'https://www.bitpont.com/api/v1/', fetchImpl: async () => Response.json({}) })
+// @ts-expect-error The API endpoint is read-only.
+client.baseUrl = hosted
+// @ts-expect-error Alternate API origins are unsupported.
+new BitpontClient({ baseUrl: 'https://example.invalid/api/v1' })

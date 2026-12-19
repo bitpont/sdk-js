@@ -29,6 +29,14 @@ The [complete example](examples/markets.mjs) prints network, symbol, address and
 
 From the repository root with Node.js 24.2+, run `node examples/bridge-invoice/server.mjs`. Open the local URL and request an Arbitrum to Base or Ethereum estimate. The [invoice example](examples/bridge-invoice/) compares the quoted minimum with a target that stays in your browser. Review the matching [Bitpont bridge route](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/) without sending funds.
 
+## Hosted API in this checkout
+
+The client sends requests to `https://www.bitpont.com/api/v1` and refuses redirects. Omit `baseUrl` or pass that exact URL with an optional trailing slash. The client exposes the canonical URL as a read-only property. Alternate hosts, proxies supplied as base URLs and loopback servers are no longer supported. The earlier v0.1.0 tag keeps its original behavior.
+
+For offline tests, pass a trusted `fetchImpl` when constructing the client. The function receives request headers and bodies and can perform network operations itself. Use synthetic keys and workspaces, keep test doubles out of production, and omit this option for live use. The transport is fixed after construction.
+
+For swaps and bridges, review the [current route fees](https://www.bitpont.com/fees/) and minimum received on the exact quote before wallet approval. Stop if required terms are missing or change during preparation.
+
 ## Handle responses
 
 - Check `state` before using data. Check `observedAt` against your freshness needs, including when a response was cached. Keep amounts in base units as strings.

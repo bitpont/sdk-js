@@ -40,18 +40,25 @@ const gatewayErrors = new Map([
  [503, {code:'SERVICE_UNAVAILABLE', error:'Bitpont service temporarily unavailable.'}],
  [504, {code:'GATEWAY_TIMEOUT', error:'Bitpont gateway timed out waiting for an upstream response.'}]
 ]);
+const hostedApi='https://www.bitpont.com/api/v1';
 export class BitpontClient {
- constructor({apiKey,publicAccess=apiKey===undefined,workspace,baseUrl='https://www.bitpont.com/api/v1',timeoutMs=30000,retries=1,fetchImpl=fetch}={}){
+ constructor({apiKey,publicAccess=apiKey===undefined,workspace,baseUrl=hostedApi,timeoutMs=30000,retries=1,fetchImpl=fetch}={}){
   if(typeof window!=='undefined')throw Error('Use the Bitpont SDK in a server. Never expose an API key in browser code.');
   if(publicAccess!==true&&(typeof apiKey!=='string'||apiKey.length<32||apiKey.length>512||/\s/.test(apiKey))||publicAccess===true&&apiKey!==undefined)throw Error('Supply a server-side API key');
-  const url=new URL(baseUrl);if(url.username||url.password||url.search||url.hash||!url.pathname.replace(/\/$/,'').endsWith('/api/v1')||url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname)))throw Error('Invalid Bitpont API base URL');
+  if(baseUrl!==hostedApi&&baseUrl!==hostedApi+'/')throw Error('Use https://www.bitpont.com/api/v1 for the Bitpont API.');
+  if(typeof fetchImpl!=='function')throw TypeError('Expected a fetch implementation');
   if(!Number.isInteger(timeoutMs)||timeoutMs<100||timeoutMs>60000||!Number.isInteger(retries)||retries<0||retries>2)throw Error('Invalid retry or timeout limits');
   if(workspace!==undefined&&(!publicAccess||typeof workspace!=='string'||!/^[a-f0-9]{64}$/.test(workspace)))throw Error('Invalid private workspace');
   if(publicAccess){
    const secret=workspace??Array.from(globalThis.crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
    Object.defineProperty(this,'workspace',{value:secret,enumerable:false});
   }
-  Object.assign(this,{baseUrl:url.href.replace(/\/$/,''),timeoutMs,retries,fetchImpl});Object.defineProperty(this,'apiKey',{value:apiKey,enumerable:false});
+  Object.assign(this,{timeoutMs,retries});
+  Object.defineProperties(this,{
+   baseUrl:{value:hostedApi,enumerable:true},
+   fetchImpl:{value:fetchImpl},
+   apiKey:{value:apiKey}
+  });
  }
  agent(operation,input={},options={}){
   if(!Object.hasOwn(agentRoutes,operation))throw Error('Unknown agent action');
@@ -59,8 +66,9 @@ export class BitpontClient {
   return this.request(path,{...options,method,...(method==='POST'?{body:input}:{query:input})});
  }
  async request(path,{method='GET',body,signal,query}={}){
+  if(typeof path!=='string')throw Error('Unsupported Bitpont API request');
   const agent=agentByPath.get(method+' '+path);
-  if(!agent&&(typeof path!=='string'||!/^\/(?:capabilities|integrations\/manifest|resources|usage|openapi\.json|workflows(?:\/(?:prepare|starters))?|portfolio\/plan|compositions(?:\/prepare)?|read\/(?:batch|[a-z0-9.-]{1,64})|views(?:\/[a-z-]+)?|transactions\/evm-swap\/prepare|quotes\/evm-swap|transactions\/treasury\/(?:payments\/(?:prepare|plan)|prepare))(?:\?[^#\r\n]*)?$/.test(path)||!['GET','POST'].includes(method)||method==='POST'&&!/^\/views\/[a-z-]+$/.test(path)&&!['/transactions/evm-swap/prepare','/read/batch','/quotes/evm-swap','/workflows/prepare','/compositions/prepare','/transactions/treasury/prepare','/transactions/treasury/payments/prepare','/portfolio/plan','/transactions/treasury/payments/plan'].includes(path)))throw Error('Unsupported Bitpont API request');
+  if(!agent&&(!/^\/(?:capabilities|integrations\/manifest|resources|usage|openapi\.json|workflows(?:\/(?:prepare|starters))?|portfolio\/plan|compositions(?:\/prepare)?|read\/(?:batch|[a-z0-9.-]{1,64})|views(?:\/[a-z-]+)?|transactions\/evm-swap\/prepare|quotes\/evm-swap|transactions\/treasury\/(?:payments\/(?:prepare|plan)|prepare))(?:\?[^#\r\n]*)?$/.test(path)||!['GET','POST'].includes(method)||method==='POST'&&!/^\/views\/[a-z-]+$/.test(path)&&!['/transactions/evm-swap/prepare','/read/batch','/quotes/evm-swap','/workflows/prepare','/compositions/prepare','/transactions/treasury/prepare','/transactions/treasury/payments/prepare','/portfolio/plan','/transactions/treasury/payments/plan'].includes(path)))throw Error('Unsupported Bitpont API request');
   if(query!==undefined){
    if(!agent||method!=='GET'||!query||typeof query!=='object'||Array.isArray(query))throw Error('Invalid agent query');
    const search=new URLSearchParams(),allowed=agent[2]??[];
@@ -71,11 +79,18 @@ export class BitpontClient {
    }
    if(search.size)path+='?'+search;
   }
+  // Keep the approved path inside the hosted API after URL normalization.
+  const target=new URL(hostedApi+path);
+  if(!target.href.startsWith(hostedApi+'/')||target.hash||target.pathname!=='/api/v1'+path.split('?')[0])
+   throw Error('Unsupported Bitpont API request');
   for(let attempt=0;;attempt++){
    const controller=new AbortController(),abort=()=>controller.abort();if(signal?.aborted)throw new BitpontApiError('Request cancelled',{code:'CANCELLED'});signal?.addEventListener('abort',abort,{once:true});
    const timer=setTimeout(abort,this.timeoutMs);let delay=0;
    try{
-    const response=await this.fetchImpl(this.baseUrl+path,{method,redirect:'error',signal:controller.signal,headers:{...(this.apiKey?{Authorization:'Bearer '+this.apiKey}:this.workspace?{'X-Bitpont-Workspace':body?.workspace??this.workspace}:{}),Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    const response=await this.fetchImpl(target.href,{method,redirect:'error',signal:controller.signal,headers:{...(this.apiKey?{Authorization:'Bearer '+this.apiKey}:this.workspace?{'X-Bitpont-Workspace':body?.workspace??this.workspace}:{}),Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+    if(response.redirected||[301,302,303,307,308].includes(response.status)||
+       (response.url&&new URL(response.url).origin!==target.origin))
+     throw new BitpontApiError('Unexpected API redirect',{code:'UNEXPECTED_REDIRECT',status:response.status});
     const gatewayError=gatewayErrors.get(response.status);
     const reader=response.body?.getReader();let text='',size=0;const decoder=new TextDecoder();if(!reader&&response.status!==429&&!gatewayError)throw new BitpontApiError('Empty API response',{code:'INVALID_RESPONSE'});
     if(reader){
