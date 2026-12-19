@@ -2,6 +2,8 @@
 
 Read market data and integrate the [Bitpont API](https://www.bitpont.com/developers/api-reference/) from Node.js. The JavaScript client and matching declarations ship together. No runtime dependencies.
 
+[See the GMX response on Bitpont.com](https://www.bitpont.com/api/v1/read/gmx.markets) before you install the client. Check `state` and `observedAt` first, then compare the network and market addresses with the example below. [API quickstart](https://www.bitpont.com/developers/quickstart/) · [Access limits](https://www.bitpont.com/developers/free-access/) · [Connect an AI agent](https://www.bitpont.com/developers/agent-connections/)
+
 ## Read your first market
 
 Use Node.js 24 or newer. Install the tagged source from GitHub.
