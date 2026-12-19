@@ -77,3 +77,62 @@ test('pre-cancelled read never touches transport', async () => {
   await assert.rejects(client.resources({signal:AbortSignal.abort()}), {code:'CANCELLED'})
   assert.equal(requests.length, 0)
 })
+
+test('batchAll preserves both values of the Aave credit flag', async () => {
+  const resource = 'aave.account'
+  const reads = [true, false].map((credit, i) => ({
+    id: 'aave-' + i, resource, params: {network:'base', wallet:'0x' + '1'.repeat(40), credit}
+  }))
+  const results = reads.map(({id}) => ({id, resource, status:200, state:'available', data:{}}))
+  const {client, requests} = stub(Response.json({requestId:'fixture', complete:true, results}))
+  assert.equal((await client.batchAll(reads)).complete, true)
+  assert.equal(requests.length, 1)
+  assert.deepEqual(JSON.parse(requests[0].body), {requests:reads})
+})
+
+test('batches reject invalid identities and other boolean fields before transport', async () => {
+  const {client, requests} = stub()
+  const valid = {id:'markets', resource:'gmx.markets', params:{}}
+  for (const patch of [
+    {id:undefined}, {id:1}, {resource:undefined}, {resource:null},
+    {params:{credit:true}}, {resource:'aave.account', params:{wallet:false}}
+  ]) {
+    const reads = [{...valid, ...patch}]
+    await assert.rejects(client.batchAll(reads), /unique ID|Invalid resource|Read parameters/)
+    await assert.rejects(client.batch(reads), /unique ID|Invalid resource|Read parameters/)
+  }
+  await assert.rejects(client.batchAll([valid, valid]), /unique ID/)
+  assert.equal(requests.length, 0)
+})
+
+const continuation = (requestParameter, next) => Response.json({
+  state:'available', pagination:{requestParameter, next}, data:{}
+})
+
+test('pagination stops before re-reading an initial page or cursor', async () => {
+  for (const [resource, params, field, second, first] of [
+    ['hyperliquid.directory', {page:'1'}, 'page', 2, '1'],
+    ['hyperliquid.directory', {}, 'page', '2', 1],
+    ['pendle.markets', {network:'ethereum', cursor:'start'}, 'cursor', 'other', 'start']
+  ]) {
+    const {client, requests} = stub(continuation(field, second), continuation(field, first))
+    const pages = client.pages(resource, params)
+    assert.equal((await pages.next()).done, false)
+    assert.equal((await pages.next()).done, false)
+    await assert.rejects(pages.next(), {code:'PAGINATION_STALLED'})
+    assert.equal(requests.length, 2)
+  }
+})
+
+test('pagination follows an opaque cursor once and stops at null', async () => {
+  const cursor = 'a+b=/'
+  const {client, requests} = stub(continuation('cursor', cursor), continuation('cursor', null))
+  const pages = client.pages('pendle.markets', {network:'ethereum'})
+  assert.equal((await pages.next()).done, false)
+  assert.equal((await pages.next()).done, false)
+  assert.equal((await pages.next()).done, true)
+  assert.equal(requests.length, 2)
+  const query = new URL(requests[1].url).searchParams
+  assert.equal(query.get('cursor'), cursor)
+  assert.equal(query.get('network'), 'ethereum')
+})
