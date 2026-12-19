@@ -6,11 +6,13 @@ Read market data and integrate the [Bitpont API](https://www.bitpont.com/develop
 
 ## Read your first market
 
-Use Node.js 24 or newer. The tagged version below supports this single-market example. For batch validation and stalled pagination detection, see [the fixes on the main branch](#batch-reads-and-pagination-in-this-checkout). They are absent from v0.1.0.
+Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/2ee523667b2a21b83bb424a1386eeaf32dc6b1ce) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout).
 
 ```sh
-npm install github:bitpont/sdk-js#v0.1.0
+npm install github:bitpont/sdk-js#2ee523667b2a21b83bb424a1386eeaf32dc6b1ce
 ```
+
+This commit still reports package version `0.1.0`. Verify the commit hash in `package-lock.json` and commit the lockfile. The older `v0.1.0` tag supports the single-market read below and predates these fixes. A pinned install stays on that commit until you update it.
 
 Save this as `markets.mjs`, then run `node markets.mjs`. Public market discovery requires no API key or wallet.
 
@@ -31,7 +33,7 @@ From the repository root with Node.js 24.2+, run `node examples/bridge-invoice/s
 
 ## Hosted API in this checkout
 
-The client sends requests to `https://www.bitpont.com/api/v1` and refuses redirects. Omit `baseUrl` or pass that exact URL with an optional trailing slash. The client exposes the canonical URL as a read-only property. Alternate hosts, proxies supplied as base URLs and loopback servers are no longer supported. The earlier v0.1.0 tag keeps its original behavior.
+The client sends requests to `https://www.bitpont.com/api/v1` and refuses redirects. Omit `baseUrl` or pass that exact URL with an optional trailing slash. The client exposes the canonical URL as a read-only property. Alternate hosts, proxies supplied as base URLs and loopback servers are no longer supported. These checks apply to this client. Services that accept requests must enforce their own access and fee rules.
 
 For offline tests, pass a trusted `fetchImpl` when constructing the client. The function receives request headers and bodies and can perform network operations itself. Use synthetic keys and workspaces, keep test doubles out of production, and omit this option for live use. The transport is fixed after construction.
 
@@ -57,6 +59,6 @@ npm ci --ignore-scripts
 npm run typecheck
 ```
 
-Runtime tests use a mock transport. Type checking uses TypeScript 5.9.3. This checkout adapts the [published SDK](https://www.bitpont.com/developers/sdk/) with the batch validation and pagination fixes described above. The v0.1.0 tag predates these fixes. Package versions track releases of this repository independently of the API revision.
+Runtime tests use a mock transport. Type checking uses TypeScript 5.9.3. This checkout adapts the [published SDK](https://www.bitpont.com/developers/sdk/) with the batch validation and pagination fixes described above. Package versions track releases of this repository independently of the API revision.
 
 Read the [integration license](LICENSE) and [contributor guide](CONTRIBUTING.md).
