@@ -4,7 +4,7 @@ import { BitpontClient, BitpontApiError } from '@bitpont/sdk'
 import { listMarkets } from '../examples/markets.mjs'
 
 const market = { symbol: 'ETH/USD', available: true, address: 'market-1' }
-const snapshot = { state: 'available', observedAt: 1700000000000,
+const snapshot = { resource: 'gmx.markets', state: 'available', freshness: 'observed', observedAt: 1700000000000,
   data: { network: 'arbitrum', markets: [market, { ...market, available: false }] } }
 function stub(...queue) {
   const requests = []
@@ -33,6 +33,13 @@ test('unusable snapshots are never displayed as live rows', async () => {
   for (const patch of [{state:'partial'}, {state:'stale'}, {observedAt:null}, {data:{}}]) {
     const {client} = stub(Response.json({...snapshot, ...patch}))
     await assert.rejects(listMarkets(client), /No usable observation/)
+  }
+})
+test('GMX rows require the requested resource and a non-stale observation', async () => {
+  for (const patch of [{resource:'pendle.markets'}, {freshness:'stale'}, {observedAt:0}]) {
+    const {client,requests} = stub(Response.json({...snapshot, ...patch}))
+    await assert.rejects(listMarkets(client), /No usable observation/)
+    assert.equal(requests.length, 1)
   }
 })
 test('public workspace stays out of JSON and keys require explicit server use', () => {

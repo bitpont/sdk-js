@@ -159,7 +159,16 @@ export class BitpontClient {
   return this.request('/read/'+resource+'?'+new URLSearchParams(params),options);
  }
  async batch(requests,options={}){
-  return this.request('/read/batch',{...options,method:'POST',body:{requests:snapshotReads(requests)}});
+  const reads=snapshotReads(requests);
+  const response=await this.request('/read/batch',{...options,method:'POST',body:{requests:reads}});
+  const results=response?.results;
+  if(!Array.isArray(results)||results.length!==reads.length||
+     results.some((r,i)=>!r||r.id!==reads[i].id||r.resource!==reads[i].resource))
+   throw new BitpontApiError('Batch response identities do not match',{code:'INVALID_RESPONSE',requestId:response?.requestId});
+  if(results.some(r=>r.status===200&&(r.data===undefined||r.data===null)))
+   throw new BitpontApiError('Batch success is missing data',{code:'INVALID_RESPONSE',requestId:response.requestId});
+  const complete=response.complete===true&&results.every(r=>r.status===200&&r.state==='available');
+  return {...response,complete};
  }
  views(options){return this.request('/views',options);}
  view(name,params={},options={}){if(typeof name!=='string'||!/^[a-z]+(?:-[a-z]+)*$/.test(name))throw Error('Invalid view name');return this.request('/views/'+name,{...options,method:'POST',body:params});}
@@ -175,8 +184,7 @@ export class BitpontClient {
   const snapshot=snapshotReads(requests);
   for(let offset=0;offset<snapshot.length;offset+=6){
    const chunk=snapshot.slice(offset,offset+6),response=await this.batch(chunk,options);
-   if(!response||!Array.isArray(response.results)||response.results.length!==chunk.length||response.results.some((r,i)=>!r||r.id!==chunk[i].id||r.resource!==chunk[i].resource))throw new BitpontApiError('Batch response identities do not match',{code:'INVALID_RESPONSE',requestId:response?.requestId});
-   yield {offset,nextOffset:offset+chunk.length,total:snapshot.length,requestId:response.requestId,complete:response.complete===true&&response.results.every(r=>r.status===200&&r.state==='available'),results:response.results};
+   yield {offset,nextOffset:offset+chunk.length,total:snapshot.length,requestId:response.requestId,complete:response.complete,results:response.results};
   }
  }
  async batchAll(requests,options={}){

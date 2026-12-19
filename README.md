@@ -2,7 +2,7 @@
 
 Read market data and integrate the [Bitpont API](https://www.bitpont.com/developers/api-reference/) from Node.js. The JavaScript client and matching declarations ship together. No runtime dependencies.
 
-[See the GMX response on Bitpont.com](https://www.bitpont.com/api/v1/read/gmx.markets) before you install the client. Check `state` and `observedAt` first, then compare the network and market addresses with the example below. [API quickstart](https://www.bitpont.com/developers/quickstart/) · [Access limits](https://www.bitpont.com/developers/free-access/) · [Connect an AI agent](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/)
+[See the GMX response on Bitpont.com](https://www.bitpont.com/api/v1/read/gmx.markets) before you install the client. Check `state`, `freshness` and `observedAt` first, then compare the network and market addresses with the example below. [API quickstart](https://www.bitpont.com/developers/quickstart/) · [Access limits](https://www.bitpont.com/developers/free-access/) · [Connect an AI agent](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/)
 
 ## Read your first market
 
@@ -21,8 +21,10 @@ import { BitpontClient } from '@bitpont/sdk'
 
 const api = new BitpontClient({ publicAccess: true, retries: 0 })
 const result = await api.read('gmx.markets', {})
-console.log(result.state, result.observedAt)
-if (result.state === 'available') console.log(result.data.network)
+console.log(result.state, result.freshness, result.observedAt)
+if (result.resource === 'gmx.markets' && result.state === 'available' &&
+    result.freshness !== 'stale' && Number.isSafeInteger(result.observedAt) &&
+    result.observedAt > 0) console.log(result.data.network)
 ```
 
 The [complete example](examples/markets.mjs) prints network, symbol, address and observation time for each available market. In a checkout, run `node examples/markets.mjs` to make one public request. A market symbol alone can refer to several addresses.

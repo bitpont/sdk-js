@@ -3,10 +3,11 @@ import { pathToFileURL } from 'node:url'
 
 export async function listMarkets(client) {
   const snapshot = await client.read('gmx.markets', {})
-  const { state, data, observedAt } = snapshot
-  if (state !== 'available' || !Number.isSafeInteger(observedAt) ||
+  const { resource, state, freshness, data, observedAt } = snapshot
+  if (resource !== 'gmx.markets' || state !== 'available' || freshness === 'stale' ||
+      !Number.isSafeInteger(observedAt) || observedAt <= 0 ||
       !data?.network || !Array.isArray(data.markets)) {
-    throw new Error('No usable observation. State: ' + state)
+    throw new Error('No usable observation. State: ' + state + ', freshness: ' + freshness)
   }
   return data.markets.filter(m => m.available === true).map(m => {
     if (!m.address || !m.symbol) throw new Error('Missing market identity')
