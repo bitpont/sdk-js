@@ -6,10 +6,10 @@ Read market data and integrate the [Bitpont API](https://www.bitpont.com/develop
 
 ## Read your first market
 
-Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/2ee523667b2a21b83bb424a1386eeaf32dc6b1ce) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout).
+Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/77b2a23dd5d7a11e7aefdfeb487a6d5c3b9ea57c) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch response validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout).
 
 ```sh
-npm install github:bitpont/sdk-js#2ee523667b2a21b83bb424a1386eeaf32dc6b1ce
+npm install github:bitpont/sdk-js#77b2a23dd5d7a11e7aefdfeb487a6d5c3b9ea57c
 ```
 
 This commit still reports package version `0.1.0`. Verify the commit hash in `package-lock.json` and commit the lockfile. The older `v0.1.0` tag supports the single-market read below and predates these fixes. A pinned install stays on that commit until you update it.

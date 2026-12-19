@@ -17,7 +17,7 @@ Open the loopback address printed in the terminal. Select **Request estimate** t
 ## Read the result
 
 - The comparison uses the destination minimum, in millionths of a USDC. If the minimum is 99.499999 USDC, a 99.50 target is short by 0.000001 USDC, even if the estimated output is higher.
-- The Bitpont input fee is shown separately. Do not subtract it again from the quoted minimum. An additional ETH fee and network gas are separate from the USDC comparison.
+- The example checks the [published direct deBridge fee](https://www.bitpont.com/fees/), including the EVM recipient and referral code 33127. It shows the Bitpont input fee separately. Do not subtract it again from the quoted minimum. An additional ETH fee and network gas are separate from the USDC comparison.
 - A quote can have a valid expiry time and unknown observation freshness. Review the current route, token addresses, recipient and fees on Bitpont. The link opens a market page. It carries no invoice or wallet data and does not lock the quote.
 - This example handles direct deBridge quotes only. It stops on warnings, mismatched token identities, unexpected fees and expired responses. If no direct quote is available, the app leaves the amounts blank. A quote provides no proof of payment.
 

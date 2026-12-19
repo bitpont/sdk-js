@@ -91,6 +91,10 @@ export class BitpontClient {
     if(response.redirected||[301,302,303,307,308].includes(response.status)||
        (response.url&&new URL(response.url).origin!==target.origin))
      throw new BitpontApiError('Unexpected API redirect',{code:'UNEXPECTED_REDIRECT',status:response.status});
+    if(response.status===206){
+     Promise.resolve(response.body?.cancel()).catch(()=>{});
+     throw new BitpontApiError('Unexpected partial HTTP response',{code:'INVALID_RESPONSE',status:206,requestId:response.headers.get('X-Request-ID')});
+    }
     const gatewayError=gatewayErrors.get(response.status);
     const reader=response.body?.getReader();let text='',size=0;const decoder=new TextDecoder();if(!reader&&response.status!==429&&!gatewayError)throw new BitpontApiError('Empty API response',{code:'INVALID_RESPONSE'});
     if(reader){

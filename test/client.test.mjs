@@ -73,6 +73,16 @@ test('invalid JSON and transport interruption never trigger replay', async () =>
     assert.equal(requests.length, 1)
   }
 })
+test('unsolicited partial HTTP content cannot appear as an available read', async () => {
+  const {client, requests} = stub(Response.json(snapshot, {
+    status: 206, headers: { 'X-Request-ID': 'range-test' }
+  }))
+  await assert.rejects(client.read('gmx.markets', {}), {
+    code: 'INVALID_RESPONSE', status: 206, requestId: 'range-test'
+  })
+  assert.equal(requests.length, 1)
+})
+
 test('a submission is never retried, even when a mock says retryable', async () => {
   const {client,requests} = stub(busy())
   await assert.rejects(client.agent('tronSignedSubmit', {}), {status:429})

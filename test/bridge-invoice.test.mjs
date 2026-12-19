@@ -18,6 +18,7 @@ function sample(t = now) {
       destination: asset(request.destinationChain, request.to), reviewUrl: '/bridge/arbitrum/usdc/base/usdc/',
       executable: false, submitted: false, expiresAt: t + 30000,
       fee: { basis: 'source-input', bps: 40, sourceAsset: request.from, chainId: request.sourceChain,
+        referralCode: 33127, recipient: '0x780f073c511C72fd49ead763F75e89a68B3075D9',
         state: 'quoted', expectedBaseUnits: '400000', settlementVerified: false },
       additionalSourceFee: { amount: '1000000000000000', decimals: 18, symbol: 'ETH' }
     }
@@ -50,6 +51,20 @@ test('fixed route, no wallet and no invoice data in the request', () => {
   }
   for (const bad of [{ destination: 'toString' },{ destination: 'arc' },{ due: '1' },{ wallet: 'anything' }]) {
     assert.throws(() => input({ ...fields, ...bad }))
+  }
+})
+
+test('direct deBridge quotes must match the Bitpont EVM fee recipient and referral', () => {
+  const valid = sample()
+  valid.data.fee.recipient = valid.data.fee.recipient.toLowerCase()
+  assert.equal(summarize(valid, fields, now).fee, '0.40')
+  for (const patch of [
+    { recipient: undefined }, { recipient: '0x' + '1'.repeat(40) },
+    { referralCode: undefined }, { referralCode: 0 }, { referralCode: '33127' }
+  ]) {
+    const reply = sample()
+    Object.assign(reply.data.fee, patch)
+    assert.throws(() => summarize(reply, fields, now), /No matching/)
   }
 })
 
@@ -96,6 +111,20 @@ test('local form rejects unrelated origins, hides private fields and limits repe
   assert.doesNotMatch(await response.text(), /private-test-value|quoteId|workspace/)
   assert.equal((await post(fields)).status, 429)
   assert.deepEqual(calls, [['bridgeQuote', request]])
+})
+
+test('a different fee recipient leaves the invoice blank without retrying', async t => {
+  let count = 0
+  const post = await local(t, async () => {
+    count++
+    const reply = sample(Date.now())
+    reply.data.fee.recipient = '0x' + '2'.repeat(40)
+    return reply
+  })
+  const response = await post(fields)
+  assert.equal(response.status, 502)
+  assert.deepEqual(Object.keys(await response.json()), ['error'])
+  assert.equal(count, 1)
 })
 
 for (const [status, code] of [[422,'ROUTE_UNAVAILABLE'], [429,'RATE_LIMITED'], [502,'NETWORK_ERROR']]) {

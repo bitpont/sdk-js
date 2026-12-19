@@ -1,6 +1,8 @@
 import { usdc, formatUnits } from './amounts.mjs'
 
 const source = { chain: 'evm:42161', token: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' }
+// Direct deBridge source fees on supported EVM networks. See https://www.bitpont.com/fees/
+const feeRecipient = '0x780f073c511c72fd49ead763f75e89a68b3075d9'
 const destinations = {
   base: { chain: 'evm:8453', token: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913' },
   ethereum: { chain: 'evm:1', token: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48' }
@@ -51,6 +53,7 @@ export function summarize(result, fields, now = Date.now()) {
   requireValid(minimum > 0n && minimum <= output && fee?.basis === 'source-input' &&
     fee.bps === 40 && fee.state === 'quoted' && fee.settlementVerified === false &&
     fee.sourceAsset?.toLowerCase() === source.token && fee.chainId === source.chain &&
+    fee.referralCode === 33127 && fee.recipient?.toLowerCase() === feeRecipient &&
     integer(fee.expectedBaseUnits) === BigInt(request.amount) * 40n / 10000n)
   if (extra != null) requireValid(extra.symbol === 'ETH' && extra.decimals === 18)
   return {
