@@ -54,6 +54,7 @@ export function summarize(result, fields, now = Date.now()) {
     fee.bps === 40 && fee.state === 'quoted' && fee.settlementVerified === false &&
     fee.sourceAsset?.toLowerCase() === source.token && fee.chainId === source.chain &&
     fee.referralCode === 33127 && fee.recipient?.toLowerCase() === feeRecipient &&
+    fee.expectedBaseUnits !== '0' &&
     integer(fee.expectedBaseUnits) === BigInt(request.amount) * 40n / 10000n)
   if (extra != null) requireValid(extra.symbol === 'ETH' && extra.decimals === 18)
   return {

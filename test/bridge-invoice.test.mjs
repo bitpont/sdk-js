@@ -68,6 +68,18 @@ test('direct deBridge quotes must match the Bitpont EVM fee recipient and referr
   }
 })
 
+test('direct deBridge fee must stay positive at the USDC rounding boundary', () => {
+  const below = sample()
+  Object.assign(below.data, { amount: '249', outAmount: '248', minOut: '247' })
+  below.data.fee.expectedBaseUnits = '0'
+  assert.throws(() => summarize(below, { ...fields, send: '0.000249' }, now), /No matching/)
+
+  const first = sample()
+  Object.assign(first.data, { amount: '250', outAmount: '249', minOut: '248' })
+  first.data.fee.expectedBaseUnits = '1'
+  assert.equal(summarize(first, { ...fields, send: '0.000250' }, now).fee, '0.000001')
+})
+
 test('withholds invalid terms, stale results and unexpected paths', () => {
   for (const patch of [
     { submitted: true }, { executable: true }, { warning: 'review' }, { stale: true },
