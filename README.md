@@ -6,10 +6,10 @@ Read market data and integrate the [Bitpont API](https://www.bitpont.com/develop
 
 ## Read your first market
 
-Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/77b2a23dd5d7a11e7aefdfeb487a6d5c3b9ea57c) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch response validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout).
+Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/a53573a19e9b07a9ab056d7179c0cf020b74e7bb) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch response validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout). The client also rejects unexpected HTTP 206 partial responses.
 
 ```sh
-npm install github:bitpont/sdk-js#77b2a23dd5d7a11e7aefdfeb487a6d5c3b9ea57c
+npm install github:bitpont/sdk-js#a53573a19e9b07a9ab056d7179c0cf020b74e7bb
 ```
 
 This commit still reports package version `0.1.0`. Verify the commit hash in `package-lock.json` and commit the lockfile. The older `v0.1.0` tag supports the single-market read below and predates these fixes. A pinned install stays on that commit until you update it.
@@ -31,7 +31,7 @@ The [complete example](examples/markets.mjs) prints network, symbol, address and
 
 ## Check a USDC invoice in your browser
 
-From the repository root with Node.js 24.2+, run `node examples/bridge-invoice/server.mjs`. Open the local URL and request an Arbitrum to Base or Ethereum estimate. The [invoice example](examples/bridge-invoice/) compares the quoted minimum with a target that stays in your browser. Review the matching [Bitpont bridge route](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/) without sending funds.
+From the repository root with Node.js 24.2+, run `node examples/bridge-invoice/server.mjs`. Open the local URL and request an Arbitrum to Base or Ethereum estimate. The [invoice example](examples/bridge-invoice/) compares the quoted minimum with a target that stays in your browser. The example checks the direct deBridge recipient, referral code and positive Bitpont fee amount before showing the estimate. Review the matching [Bitpont bridge route](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/) without sending funds.
 
 ## Hosted API in this checkout
 
