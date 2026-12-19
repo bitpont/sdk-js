@@ -140,14 +140,12 @@ export class BitpontClient {
  resources(options){return this.request('/resources',options);}
  usage(options){return this.request('/usage',options);}
  read(resource,params={},options={}){
-  if(typeof resource!=='string'||!/^[a-z0-9.-]{1,64}$/.test(resource)||!params||typeof params!=='object'||Array.isArray(params))throw Error('Invalid resource or read parameters');
-  for(const [key,value] of Object.entries(params)){
-   if(resource==='aave.account'&&key==='credit'&&typeof value==='boolean')continue;
-   if(typeof value!=='string')throw Error('Read parameters require strings or the declared Aave credit flag');
-  }
+  validateRead(resource,params);
   return this.request('/read/'+resource+'?'+new URLSearchParams(params),options);
  }
- batch(requests,options={}){return this.request('/read/batch',{...options,method:'POST',body:{requests}});}
+ async batch(requests,options={}){
+  return this.request('/read/batch',{...options,method:'POST',body:{requests:snapshotReads(requests)}});
+ }
  views(options){return this.request('/views',options);}
  view(name,params={},options={}){if(typeof name!=='string'||!/^[a-z]+(?:-[a-z]+)*$/.test(name))throw Error('Invalid view name');return this.request('/views/'+name,{...options,method:'POST',body:params});}
  prepareSwap(input,options={}){return this.request('/transactions/evm-swap/prepare',{...options,method:'POST',body:input});}
@@ -227,13 +225,16 @@ export class BitpontClient {
      throw new BitpontApiError('Invalid history continuation',{code:'PAGINATION_STALLED'});
     nextParams={...nextParams,endTime:String(endTime)};
    }else if(!['cursor','skip','page'].includes(field))throw new BitpontApiError('Unknown pagination field',{code:'PAGINATION_STALLED'});
-   if(next===String(nextParams[field]??'')||seen.has(next))throw new BitpontApiError('Pagination did not advance',{code:'PAGINATION_STALLED'});
+   // Include the starting position so a cycle cannot yield the first page twice.
+   const current=nextParams[field]??(field==='page'?'1':field==='skip'?'0':'');
+   seen.add(field+':'+current);
+   if(seen.has(field+':'+next))throw new BitpontApiError('Pagination did not advance',{code:'PAGINATION_STALLED'});
    if(resource==='jupiter-lending.portfolio'){
     const scanId=result.pagination.continuation?.scanId;
     if(typeof scanId!=='string'||!/^[a-f0-9]{64}$/.test(scanId)||nextParams.scanId&&nextParams.scanId!==scanId)throw new BitpontApiError('Lending position snapshot changed',{code:'PAGINATION_STALLED'});
     nextParams.scanId=scanId;
    }
-   seen.add(next);nextParams={...nextParams,[field]:next};
+   nextParams={...nextParams,[field]:next};
   }
   throw new BitpontApiError('More pages remain. Increase maxPages or resume from the last cursor.',{code:'PAGINATION_LIMIT'});
  }
@@ -241,9 +242,25 @@ export class BitpontClient {
 
 function waitForRead(ms,signal){return new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new BitpontApiError('Request cancelled',{code:'CANCELLED'}));const done=()=>{signal?.removeEventListener('abort',cancel);resolve();},timer=setTimeout(done,ms),cancel=()=>{clearTimeout(timer);signal?.removeEventListener('abort',cancel);reject(new BitpontApiError('Request cancelled',{code:'CANCELLED'}));};signal?.addEventListener('abort',cancel,{once:true});});}
 
+function validateRead(resource,params){
+ if(typeof resource!=='string'||!/^[a-z0-9.-]{1,64}$/.test(resource)||!params||typeof params!=='object'||Array.isArray(params))throw Error('Invalid resource or read parameters');
+ for(const [key,value] of Object.entries(params)){
+  if(resource==='aave.account'&&key==='credit'&&typeof value==='boolean')continue;
+  if(typeof value!=='string')throw Error('Read parameters require strings or the declared Aave credit flag');
+ }
+}
+
 function snapshotReads(requests){
  if(!Array.isArray(requests)||requests.length<1||requests.length>120)throw Error('Supply 1 to 120 independent read requests');
- const ids=new Set();return requests.map(r=>{if(!r||!/^[-a-zA-Z0-9_]{1,64}$/.test(r.id)||ids.has(r.id)||!/^[a-z0-9.-]{1,64}$/.test(r.resource)||!r.params||typeof r.params!=='object'||Array.isArray(r.params)||Object.values(r.params).some(v=>typeof v!=='string')||Object.keys(r).some(k=>!['id','resource','params'].includes(k)))throw Error('Each read needs a unique ID, exact resource and string parameters');ids.add(r.id);return {id:r.id,resource:r.resource,params:{...r.params}};});
+ const ids=new Set();
+ return requests.map(r=>{
+  if(!r||typeof r.id!=='string'||!/^[-a-zA-Z0-9_]{1,64}$/.test(r.id)||ids.has(r.id)||
+     Object.keys(r).some(k=>!['id','resource','params'].includes(k)))
+   throw Error('Each read needs a unique ID and only id, resource and params fields');
+  validateRead(r.resource,r.params);
+  ids.add(r.id);
+  return {id:r.id,resource:r.resource,params:{...r.params}};
+ });
 }
 
 /*! Bitpont integration materials: Copyright (c) 2026 Bitpont. Use, modification and distribution for Bitpont API integrations permitted under https://www.bitpont.com/terms/#developer-license. Retain this notice. */

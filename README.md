@@ -29,6 +29,12 @@ The [complete example](examples/markets.mjs) prints network, symbol, address and
 - Inspect `BitpontApiError.code`, `status`, `requestId` and `retryAfterSeconds` for failures. The default allows one retry for eligible reads after explicitly retryable HTTP 429, 502, 503 or 504 responses.
 - Keep API keys on the server. Public mode generates a private workspace identifier. Avoid logging request headers. Review [permissions and recovery](https://www.bitpont.com/developers/errors/) before using account operations. If a submission loses its acknowledgement, look up the original ticket or transaction before taking any further action.
 
+## Batch reads and pagination in this checkout
+
+Give each request in `batch()`, `batches()` or `batchAll()` a unique string `id`, a string `resource` and a `params` object. As in `read()`, use strings for parameter values except for the optional boolean `credit` flag on `aave.account`.
+
+When the API points back to a page or cursor already visited, `pages()` throws `PAGINATION_STALLED` before requesting it again. Keep the results already received and inspect the continuation before resuming.
+
 ## Develop
 
 ```sh
@@ -37,6 +43,6 @@ npm ci --ignore-scripts
 npm run typecheck
 ```
 
-Runtime tests use a mock transport. Type checking uses TypeScript 5.9.3. The package contains the [published SDK files](https://www.bitpont.com/developers/sdk/) unchanged, plus packaging, tests and a runnable example. Package versions track releases of this repository independently of the API revision.
+Runtime tests use a mock transport. Type checking uses TypeScript 5.9.3. This checkout adapts the [published SDK](https://www.bitpont.com/developers/sdk/) with the batch validation and pagination fixes described above. The v0.1.0 tag predates these fixes. Package versions track releases of this repository independently of the API revision.
 
 Read the [integration license](LICENSE) and [contributor guide](CONTRIBUTING.md).
