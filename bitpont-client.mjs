@@ -123,7 +123,12 @@ export class BitpontClient {
      else if(gatewayError)data=gatewayError;
      else throw new BitpontApiError('Invalid API response',{status:response.status,code:'INVALID_RESPONSE'});
     }
-    if(response.ok)return data;
+    if(response.ok){
+     if(method==='GET'&&path.startsWith('/read/')){
+      validateReadResult(path.split('?',1)[0].slice('/read/'.length),data,response);
+     }
+     return data;
+    }
     const rateLimited=response.status===429;
     const detail=typeof data?.error==='string'?data.error:typeof data?.detail==='string'?data.detail:'Bitpont request failed';
     // Older gateways supplied a contact on every 429, including provider failures.
@@ -268,6 +273,21 @@ export class BitpontClient {
 }
 
 function waitForRead(ms,signal){return new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new BitpontApiError('Request cancelled',{code:'CANCELLED'}));const done=()=>{signal?.removeEventListener('abort',cancel);resolve();},timer=setTimeout(done,ms),cancel=()=>{clearTimeout(timer);signal?.removeEventListener('abort',cancel);reject(new BitpontApiError('Request cancelled',{code:'CANCELLED'}));};signal?.addEventListener('abort',cancel,{once:true});});}
+
+// Validate the shared ReadResult envelope. Coverage and freshness are separate
+// from transport success, so preserve partial and stale results for the caller.
+function validateReadResult(resource,result,response){
+ const id=typeof result?.requestId==='string'&&result.requestId.trim()?result.requestId:null;
+ if(!id||result.resource!==resource||!Number.isSafeInteger(result.servedAt)||
+    !['available','partial','stale'].includes(result.state)||
+    !result.data||typeof result.data!=='object'||Array.isArray(result.data)||
+    (result.observedAt!=null&&!Number.isSafeInteger(result.observedAt))||
+    (result.freshness!==undefined&&!['observed','unknown','stale'].includes(result.freshness))){
+  throw new BitpontApiError('Invalid read result for '+resource,{
+   code:'INVALID_RESPONSE',status:response.status,requestId:id??response.headers.get('X-Request-ID')
+  });
+ }
+}
 
 function validateRead(resource,params){
  if(typeof resource!=='string'||!/^[a-z0-9.-]{1,64}$/.test(resource)||!params||typeof params!=='object'||Array.isArray(params))throw Error('Invalid resource or read parameters');
