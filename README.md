@@ -29,6 +29,12 @@ if (result.resource === 'gmx.markets' && result.state === 'available' &&
 
 The [complete example](examples/markets.mjs) prints network, symbol, address and observation time for each available market. In a checkout, run `node examples/markets.mjs` to make one public request. A market symbol alone can refer to several addresses.
 
+## Explore yield on Base
+
+Select **Base** in [Bitpont Earn](https://www.bitpont.com/earn/explore/). To inspect the market data in Node.js, reuse `api` from the first example and call `await api.read('earn.opportunities', { network: 'base', limit: '5' })`.
+
+[Open the same API request](https://www.bitpont.com/api/v1/read/earn.opportunities?network=base&limit=5). Check `state`, `freshness`, `observedAt` and `data.stale` first. In `data.rows`, match the protocol and token address before comparing `baseApy` and `rewardApy`. A missing incentive rate is unknown. [Compare returns after costs](https://www.bitpont.com/help/ai-agents/compare-earn-yield-and-costs/) over your intended holding period.
+
 ## Check a USDC invoice in your browser
 
 From the repository root with Node.js 24.2+, run `node examples/bridge-invoice/server.mjs`. Open the local URL and request an Arbitrum to Base or Ethereum estimate. The [invoice example](examples/bridge-invoice/) compares the quoted minimum with a target that stays in your browser. The example checks the direct deBridge recipient, referral code and positive Bitpont fee amount before showing the estimate. Review the matching [Bitpont bridge route](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/) without sending funds.
