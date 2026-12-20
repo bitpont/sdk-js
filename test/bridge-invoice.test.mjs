@@ -99,6 +99,7 @@ test('a missing or malformed warning cannot clear a quote for display', () => {
 test('an available quote cannot override failure flags on either response level', () => {
   for (const patch of [
     { expired: true }, { partial: true }, { isPartial: true }, { degraded: true },
+    { state: 'partial' }, { freshness: 'stale' }, { status: 'unavailable' },
     { stale: true }, { available: false }, { error: { code: 'ROUTE_UNAVAILABLE' } }
   ]) {
     for (const nested of [false, true]) {
