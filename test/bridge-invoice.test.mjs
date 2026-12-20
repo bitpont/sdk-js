@@ -16,7 +16,7 @@ function sample(t = now) {
       amount: '100000000', outAmount: '99600000', minOut: '99499999', provider: 'debridge',
       quoteId: 'private-test-value', source: asset(request.sourceChain, request.from),
       destination: asset(request.destinationChain, request.to), reviewUrl: '/bridge/arbitrum/usdc/base/usdc/',
-      executable: false, submitted: false, expiresAt: t + 30000,
+      executable: false, submitted: false, warning: null, expiresAt: t + 30000,
       fee: { basis: 'source-input', bps: 40, sourceAsset: request.from, chainId: request.sourceChain,
         referralCode: 33127, recipient: '0x780f073c511C72fd49ead763F75e89a68B3075D9',
         state: 'quoted', expectedBaseUnits: '400000', settlementVerified: false },
@@ -78,6 +78,48 @@ test('direct deBridge fee must stay positive at the USDC rounding boundary', () 
   Object.assign(first.data, { amount: '250', outAmount: '249', minOut: '248' })
   first.data.fee.expectedBaseUnits = '1'
   assert.equal(summarize(first, { ...fields, send: '0.000250' }, now).fee, '0.000001')
+})
+
+test('only an explicit null means no additional source fee was quoted', () => {
+  const reply = sample()
+  reply.data.additionalSourceFee = null
+  assert.equal(summarize(reply, fields, now).sourceFee, null)
+  delete reply.data.additionalSourceFee
+  assert.throws(() => summarize(reply, fields, now), /No matching/)
+})
+
+test('a missing or malformed warning cannot clear a quote for display', () => {
+  const reply = sample()
+  delete reply.data.warning
+  assert.throws(() => summarize(reply, fields, now), /No matching/)
+  reply.data.warning = false
+  assert.throws(() => summarize(reply, fields, now), /No matching/)
+})
+
+test('an available quote cannot override failure flags on either response level', () => {
+  for (const patch of [
+    { expired: true }, { partial: true }, { isPartial: true }, { degraded: true },
+    { stale: true }, { available: false }, { error: { code: 'ROUTE_UNAVAILABLE' } }
+  ]) {
+    for (const nested of [false, true]) {
+      const reply = sample()
+      Object.assign(nested ? reply.data : reply, patch)
+      assert.throws(() => summarize(reply, fields, now), /No matching/)
+    }
+  }
+})
+
+test('the earlier response or quote expiry limits the displayed estimate', () => {
+  const reply = sample()
+  reply.expiresAt = now + 5000
+  const view = summarize(reply, fields, now)
+  assert.equal(view.freshness, 'unknown')
+  assert.equal(view.expiresAt, reply.expiresAt)
+  assert.throws(() => summarize(reply, fields, reply.expiresAt), /No matching/)
+  reply.expiresAt = now + 60000
+  assert.equal(summarize(reply, fields, now).expiresAt, reply.data.expiresAt)
+  reply.expiresAt = String(now + 5000)
+  assert.throws(() => summarize(reply, fields, now), /No matching/)
 })
 
 test('withholds invalid terms, stale results and unexpected paths', () => {

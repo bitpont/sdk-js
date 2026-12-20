@@ -32,6 +32,11 @@ function matches(asset, identity) {
     asset.symbol === 'USDC' && asset.isNative === false && asset.decimals === 6
 }
 
+function usable(value) {
+  return !value.stale && !value.expired && !value.partial && !value.isPartial &&
+    !value.degraded && value.available !== false && value.error == null
+}
+
 // Return only fields used to render a comparison. Never forward a workspace or quote ID.
 export function summarize(result, fields, now = Date.now()) {
   const request = input(fields)
@@ -40,13 +45,17 @@ export function summarize(result, fields, now = Date.now()) {
   const quote = result?.data
   requireValid(result?.resource === 'agent.bridgeQuote' && result.state === 'available' &&
     ['unknown', 'observed', 'fresh'].includes(result.freshness) && quote?.provider === 'debridge' &&
-    quote.executable === false && quote.submitted === false && !quote.warning &&
-    !quote.stale && !result.stale && quote.amount === request.amount &&
+    quote.executable === false && quote.submitted === false &&
+    (quote.warning === null || quote.warning === '') &&
+    usable(result) && usable(quote) && quote.amount === request.amount &&
     quote.reviewUrl === path && matches(quote.source, source) &&
     matches(quote.destination, destinations[destination]))
-  const { expiresAt, fee, additionalSourceFee: extra } = quote
-  requireValid(Number.isSafeInteger(expiresAt) && expiresAt > now && expiresAt <= now + 300000 &&
-    Number.isSafeInteger(result.servedAt) && result.servedAt < expiresAt &&
+  const { expiresAt: quoteExpiry, fee, additionalSourceFee: extra } = quote
+  const { expiresAt: responseExpiry = quoteExpiry } = result
+  requireValid(Number.isSafeInteger(quoteExpiry) && quoteExpiry <= now + 300000 &&
+    Number.isSafeInteger(responseExpiry))
+  const expiresAt = Math.min(quoteExpiry, responseExpiry)
+  requireValid(expiresAt > now && Number.isSafeInteger(result.servedAt) && result.servedAt < expiresAt &&
     result.servedAt >= now - 60000 && result.servedAt <= now + 5000)
   const output = integer(quote.outAmount)
   const minimum = integer(quote.minOut)
@@ -56,11 +65,11 @@ export function summarize(result, fields, now = Date.now()) {
     fee.referralCode === 33127 && fee.recipient?.toLowerCase() === feeRecipient &&
     fee.expectedBaseUnits !== '0' &&
     integer(fee.expectedBaseUnits) === BigInt(request.amount) * 40n / 10000n)
-  if (extra != null) requireValid(extra.symbol === 'ETH' && extra.decimals === 18)
+  if (extra !== null) requireValid(extra?.symbol === 'ETH' && extra.decimals === 18)
   return {
     minimum: minimum.toString(), estimate: formatUnits(output),
     fee: formatUnits(integer(fee.expectedBaseUnits)),
-    sourceFee: extra == null ? null : formatUnits(integer(extra.amount), 18),
+    sourceFee: extra === null ? null : formatUnits(integer(extra.amount), 18),
     expiresAt, freshness: result.freshness, url: 'https://www.bitpont.com' + path
   }
 }
