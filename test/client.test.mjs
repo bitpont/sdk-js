@@ -4,7 +4,8 @@ import { BitpontClient, BitpontApiError } from '@bitpont/sdk'
 import { listMarkets } from '../examples/markets.mjs'
 
 const market = { symbol: 'ETH/USD', available: true, address: 'market-1' }
-const snapshot = { resource: 'gmx.markets', state: 'available', freshness: 'observed', observedAt: 1700000000000,
+const snapshot = { requestId: 'snapshot', resource: 'gmx.markets', state: 'available', servedAt: 1700000000001,
+  freshness: 'observed', observedAt: 1700000000000,
   data: { network: 'arbitrum', markets: [market, { ...market, available: false }] } }
 function stub(...queue) {
   const requests = []
@@ -35,12 +36,52 @@ test('unusable snapshots are never displayed as live rows', async () => {
     await assert.rejects(listMarkets(client), /No usable observation/)
   }
 })
-test('GMX rows require the requested resource and a non-stale observation', async () => {
-  for (const patch of [{resource:'pendle.markets'}, {freshness:'stale'}, {observedAt:0}]) {
+test('GMX rows require a non-stale observation', async () => {
+  for (const patch of [{freshness:'stale'}, {observedAt:0}]) {
     const {client,requests} = stub(Response.json({...snapshot, ...patch}))
     await assert.rejects(listMarkets(client), /No usable observation/)
     assert.equal(requests.length, 1)
   }
+})
+test('single reads reject incorrect resources and malformed results without replay', async () => {
+  for (const body of [null, [], {}, ...[
+    {resource:'pendle.markets'}, {resource:undefined}, {data:null}, {data:[]}, {data:'invalid'},
+    {state:'ready'}, {state:undefined}, {servedAt:'0'}, {servedAt:undefined},
+    {observedAt:'0'}, {freshness:'fresh'}, {requestId:' '}, {requestId:undefined}
+  ].map(patch => ({...snapshot, ...patch}))]) {
+    const {client,requests} = stub(Response.json(body, {headers:{'X-Request-ID':'header-id'}}))
+    await assert.rejects(client.read('gmx.markets'), {
+      name:'BitpontApiError', code:'INVALID_RESPONSE', status:200, retryable:false,
+      requestId:body?.requestId === 'snapshot' ? 'snapshot' : 'header-id'
+    })
+    assert.equal(requests.length, 1)
+  }
+})
+test('limited coverage, stale data and optional freshness fields remain visible to callers', async () => {
+  const base = {requestId:'test', resource:'gmx.markets', servedAt:1700000000001, data:{}}
+  for (const body of [
+    {...base, state:'available'},
+    {...base, state:'partial', freshness:'unknown', observedAt:null},
+    {...base, state:'stale', freshness:'stale', observedAt:1700000000000}
+  ]) {
+    const {client} = stub(Response.json(body))
+    assert.deepEqual(await client.read('gmx.markets'), body)
+  }
+})
+test('a mismatched second page is rejected before it reaches the caller', async () => {
+  const first = {requestId:'test', resource:'hyperliquid.directory', state:'available', servedAt:1700000000001,
+    pagination:{requestParameter:'page', next:2}, data:{items:[]}}
+  const {client,requests} = stub(Response.json(first), Response.json(snapshot))
+  const pages = client.pages(first.resource)
+  assert.deepEqual((await pages.next()).value, first)
+  await assert.rejects(pages.next(), {code:'INVALID_RESPONSE'})
+  assert.equal(requests.length, 2)
+})
+test('HTTP errors preserve API error details for single reads', async () => {
+  const error = {requestId:'denied', code:'ACCESS_DENIED', error:'Denied'}
+  const {client,requests} = stub(Response.json(error, {status:403}))
+  await assert.rejects(client.read('gmx.markets'), {status:403, code:error.code, requestId:error.requestId})
+  assert.equal(requests.length, 1)
 })
 test('public workspace stays out of JSON and keys require explicit server use', () => {
   const {client} = stub()
@@ -122,8 +163,8 @@ test('batches reject invalid identities and other boolean fields before transpor
   assert.equal(requests.length, 0)
 })
 
-const continuation = (requestParameter, next) => Response.json({
-  state:'available', pagination:{requestParameter, next}, data:{}
+const continuation = (resource, requestParameter, next) => Response.json({
+  requestId:'test', resource, state:'available', servedAt:1700000000001, pagination:{requestParameter, next}, data:{}
 })
 
 test('pagination stops before re-reading an initial page or cursor', async () => {
@@ -132,7 +173,7 @@ test('pagination stops before re-reading an initial page or cursor', async () =>
     ['hyperliquid.directory', {}, 'page', '2', 1],
     ['pendle.markets', {network:'ethereum', cursor:'start'}, 'cursor', 'other', 'start']
   ]) {
-    const {client, requests} = stub(continuation(field, second), continuation(field, first))
+    const {client, requests} = stub(continuation(resource, field, second), continuation(resource, field, first))
     const pages = client.pages(resource, params)
     assert.equal((await pages.next()).done, false)
     assert.equal((await pages.next()).done, false)
@@ -143,7 +184,7 @@ test('pagination stops before re-reading an initial page or cursor', async () =>
 
 test('pagination follows an opaque cursor once and stops at null', async () => {
   const cursor = 'a+b=/'
-  const {client, requests} = stub(continuation('cursor', cursor), continuation('cursor', null))
+  const {client, requests} = stub(continuation('pendle.markets', 'cursor', cursor), continuation('pendle.markets', 'cursor', null))
   const pages = client.pages('pendle.markets', {network:'ethereum'})
   assert.equal((await pages.next()).done, false)
   assert.equal((await pages.next()).done, false)
@@ -211,7 +252,7 @@ test('redirect responses cannot produce a result or a retry', async () => {
 })
 
 test('path normalization cannot change the approved route or move the request to another host', async () => {
-  const {client,requests} = stub(Response.json({}))
+  const {client,requests} = stub(continuation('pendle.markets', 'cursor', null))
   for (const path of ['//example.invalid/api/v1', '/read/..', '/read/.', '/read/%2E%2E',
     '/resources#other', '/resources\\other', 'https://example.invalid/api/v1']) {
     await assert.rejects(client.request(path), /Unsupported Bitpont API request/)
