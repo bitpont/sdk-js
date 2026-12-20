@@ -12,7 +12,9 @@ cd sdk-js
 node examples/bridge-invoice/server.mjs
 ```
 
-Open the loopback address printed in the terminal. Select **Request estimate** to make one public SDK request. Try changing just the invoice target, then change the send amount. The second change clears the quote. Stop the local server with Ctrl+C.
+Open the loopback address printed in the terminal. Choose **Base** or **Ethereum**. **Open USDC route on Bitpont** takes you straight to the selected market, even before you request a quote. Enter the amount on Bitpont to review current terms.
+
+Select **Request estimate** to make one public SDK request. Try changing just the invoice target, then change the send amount. The second change clears the quote. An expired or unavailable quote also clears the amounts and keeps the selected route available. Stop the local server with Ctrl+C.
 
 ## Read the result
 

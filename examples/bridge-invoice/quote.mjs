@@ -32,9 +32,12 @@ function matches(asset, identity) {
     asset.symbol === 'USDC' && asset.isNative === false && asset.decimals === 6
 }
 
+const unavailable = new Set(['partial', 'stale', 'degraded', 'expired', 'unavailable', 'pending', 'error'])
+
 function usable(value) {
   return !value.stale && !value.expired && !value.partial && !value.isPartial &&
-    !value.degraded && value.available !== false && value.error == null
+    !value.degraded && value.available !== false && value.error == null &&
+    !unavailable.has(value.state) && !unavailable.has(value.status) && !unavailable.has(value.freshness)
 }
 
 // Return only fields used to render a comparison. Never forward a workspace or quote ID.

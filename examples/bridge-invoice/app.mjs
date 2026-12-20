@@ -2,13 +2,25 @@ import { usdc, compareMinimum, formatUnits } from './amounts.mjs'
 
 const byId = id => document.getElementById(id)
 const show = (id, value) => { byId(id).textContent = value }
+// A public market is independent of the estimate. Never take the link from a response.
+const routes = new Map([
+  ['base', 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/'],
+  ['ethereum', 'https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/']
+])
 let quote, timer
+
+function updateRoute() {
+  const url = routes.get(byId('destination').value)
+  const link = byId('open')
+  link.hidden = !url
+  if (url) link.href = url + '#bridgeTicket'
+  else link.removeAttribute('href')
+}
 
 function clear(message, badge = 'Preview') {
   clearInterval(timer)
   quote = undefined
-  byId('open').hidden = true
-  byId('open').removeAttribute('href')
+  updateRoute()
   for (const id of ['estimate', 'fee', 'extra', 'freshness', 'expiry', 'minimum']) show(id, '—')
   byId('status').classList.remove('shortfall')
   show('status', message)
@@ -30,19 +42,18 @@ function compare() {
     byId('status').classList.toggle('shortfall', BigInt(quote.minimum) < usdc(due))
     show('status', compareMinimum(quote.minimum, due))
   } catch (error) {
+    byId('status').classList.remove('shortfall')
     show('status', error.message)
   }
 }
 
+updateRoute()
 for (const id of ['destination', 'send']) {
   byId(id).addEventListener('input', () => clear('Request a new estimate for these details.'))
 }
 byId('due').addEventListener('input', compare)
 document.addEventListener('visibilitychange', tick)
-byId('open').addEventListener('click', event => {
-  tick()
-  if (!quote) event.preventDefault()
-})
+byId('open').addEventListener('click', tick)
 
 byId('form').addEventListener('submit', async event => {
   event.preventDefault()
@@ -52,6 +63,7 @@ byId('form').addEventListener('submit', async event => {
   if (byId('submit').disabled) return
   clear('Checking the direct route…', 'Waiting')
   try {
+    if (!routes.has(destination)) throw Error('Choose Base or Ethereum.')
     usdc(send)
     usdc(byId('due').value)
     fields.forEach(node => { node.disabled = true })
@@ -60,9 +72,15 @@ byId('form').addEventListener('submit', async event => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ send, destination }), signal: AbortSignal.timeout(25000)
     })
+    if (response.status !== 200) {
+      const error = response.status >= 400 ? (await response.json().catch(() => null))?.error : null
+      return clear(error || 'No complete estimate. Request a new quote.', 'Unavailable')
+    }
     const data = await response.json()
-    if (!response.ok) return clear(data.error, 'Unavailable')
-    if (data.url !== 'https://www.bitpont.com/bridge/arbitrum/usdc/' + destination + '/usdc/' ||
+    if (send !== byId('send').value || destination !== byId('destination').value) {
+      return clear('Request a new estimate for these details.')
+    }
+    if (data.url !== routes.get(destination) ||
         !Number.isSafeInteger(data.expiresAt)) throw Error('Check the local response.')
     quote = data
     show('minimum', formatUnits(BigInt(data.minimum)) + ' USDC')
@@ -71,8 +89,6 @@ byId('form').addEventListener('submit', async event => {
     show('fee', data.fee + ' USDC')
     show('extra', data.sourceFee == null ? 'None quoted' : data.sourceFee + ' ETH')
     show('freshness', data.freshness)
-    byId('open').href = data.url
-    byId('open').hidden = false
     timer = setInterval(tick, 500)
     compare()
   } catch (error) {
