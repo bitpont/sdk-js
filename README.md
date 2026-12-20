@@ -6,10 +6,10 @@ Read market data and integrate the [Bitpont API](https://www.bitpont.com/develop
 
 ## Read your first market
 
-Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/a53573a19e9b07a9ab056d7179c0cf020b74e7bb) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch response validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout). The client also rejects unexpected HTTP 206 partial responses.
+Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/8ae1451f5f82e2141c52d2f99e7bd18952e528b0) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch response validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout). The client also rejects unexpected HTTP 206 partial responses.
 
 ```sh
-npm install github:bitpont/sdk-js#a53573a19e9b07a9ab056d7179c0cf020b74e7bb
+npm install github:bitpont/sdk-js#8ae1451f5f82e2141c52d2f99e7bd18952e528b0
 ```
 
 This commit still reports package version `0.1.0`. Verify the commit hash in `package-lock.json` and commit the lockfile. The older `v0.1.0` tag supports the single-market read below and predates these fixes. A pinned install stays on that commit until you update it.
@@ -23,11 +23,25 @@ const api = new BitpontClient({ publicAccess: true, retries: 0 })
 const result = await api.read('gmx.markets', {})
 console.log(result.state, result.freshness, result.observedAt)
 if (result.resource === 'gmx.markets' && result.state === 'available' &&
-    result.freshness !== 'stale' && Number.isSafeInteger(result.observedAt) &&
+    result.freshness === 'observed' && Number.isSafeInteger(result.observedAt) &&
     result.observedAt > 0) console.log(result.data.network)
 ```
 
 The [complete example](examples/markets.mjs) prints network, symbol, address and observation time for each available market. In a checkout, run `node examples/markets.mjs` to make one public request. A market symbol alone can refer to several addresses.
+
+## Try another market
+
+Use the same client for any one of these public reads. The browser links return the corresponding Bitpont JSON. For time-sensitive uses, inspect the observation time and the freshness of the underlying rows as well as the response state.
+
+| Task | Live response | JavaScript |
+|---|---|---|
+| Identify collateral on Base | [Morpho](https://www.bitpont.com/api/v1/read/morpho.markets?network=base) | `await api.read('morpho.markets', {network: 'base'})` |
+| Look up a reserve on Ethereum | [Aave](https://www.bitpont.com/api/v1/read/aave.reserve?network=ethereum) | `await api.read('aave.reserve', {network: 'ethereum'})` |
+| Check maturities | [Pendle](https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum&expired=0) | `await api.read('pendle.markets', {network: 'ethereum', expired: '0'})` |
+| Inspect vaults on Solana | [Jupiter Lend](https://www.bitpont.com/api/v1/read/jupiter-lending.vaults) | `await api.read('jupiter-lending.vaults')` |
+| Match perpetuals by market key | [Hyperliquid](https://www.bitpont.com/api/v1/read/hyperliquid.markets?kind=perp) | `await api.read('hyperliquid.markets', {kind: 'perp'})` |
+
+Use the [resource catalog](https://www.bitpont.com/api/v1/resources) for parameters and pagination. Check [request limits](https://www.bitpont.com/developers/free-access/) before scheduling calls.
 
 ## Explore yield on Base
 
@@ -49,6 +63,7 @@ For swaps and bridges, review the [current route fees](https://www.bitpont.com/f
 
 ## Handle responses
 
+- `read()` and `pages()` check each successful response against the requested resource and the [ReadResult schema](https://www.bitpont.com/api/v1/openapi.json). A mismatched resource or malformed result raises `BitpontApiError` with code `INVALID_RESPONSE` before the SDK returns that page. Valid `partial` and `stale` results remain available for inspection.
 - Check `state` before using data. Check `observedAt` against your freshness needs, including when a response was cached. Keep amounts in base units as strings.
 - Inspect `BitpontApiError.code`, `status`, `requestId` and `retryAfterSeconds` for failures. The default allows one retry for eligible reads after explicitly retryable HTTP 429, 502, 503 or 504 responses.
 - Keep API keys on the server. Public mode generates a private workspace identifier. Avoid logging request headers. Review [permissions and recovery](https://www.bitpont.com/developers/errors/) before using account operations. If a submission loses its acknowledgement, look up the original ticket or transaction before taking any further action.
