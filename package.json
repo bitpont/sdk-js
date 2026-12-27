@@ -1,6 +1,6 @@
 {
   "name": "@bitpont/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Bitpont API client for Node.js, with TypeScript declarations and zero runtime dependencies.",
   "license": "SEE LICENSE IN LICENSE",
