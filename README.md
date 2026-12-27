@@ -6,13 +6,14 @@ Read market data and integrate the [Bitpont API](https://www.bitpont.com/develop
 
 ## Read your first market
 
-Use Node.js 24 or newer. Install [this revision](https://github.com/bitpont/sdk-js/commit/8ae1451f5f82e2141c52d2f99e7bd18952e528b0) to use the [hosted API](#hosted-api-in-this-checkout) with redirect checks, [batch response validation and stalled pagination detection](#batch-reads-and-pagination-in-this-checkout). The client also rejects unexpected HTTP 206 partial responses.
+Use Node.js 24 or newer and Git. [Version 0.1.1](https://github.com/bitpont/sdk-js/releases/tag/v0.1.1) checks redirects and HTTP 206 responses, [validates batch results and detects stalled pagination](#batch-reads-and-pagination-in-this-checkout).
 
 ```sh
-npm install github:bitpont/sdk-js#8ae1451f5f82e2141c52d2f99e7bd18952e528b0
+npm install github:bitpont/sdk-js#v0.1.1
+npm ls @bitpont/sdk
 ```
 
-This commit still reports package version `0.1.0`. Verify the commit hash in `package-lock.json` and commit the lockfile. The older `v0.1.0` tag supports the single-market read below and predates these fixes. A pinned install stays on that commit until you update it.
+Check that npm reports `0.1.1` and commit the updated lockfile. The [changelog](CHANGELOG.md) covers upgrades from the previous release.
 
 Save this as `markets.mjs`, then run `node markets.mjs`. Public market discovery requires no API key or wallet.
 
