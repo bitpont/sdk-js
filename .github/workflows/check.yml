@@ -22,7 +22,19 @@ jobs:
       - run: node --test
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
-      - run: npm pack --ignore-scripts
+      - name: Test the packed SDK in a clean project
+        shell: bash
+        run: |
+          set -euo pipefail
+          consumer=$(mktemp -d "$RUNNER_TEMP/bitpont-sdk.XXXXXX")
+          npm pack --ignore-scripts --pack-destination "$consumer"
+          cp -R test types.mts tsconfig.json "$consumer/"
+          cd "$consumer"
+          npm init -y >/dev/null
+          npm install --offline --ignore-scripts --no-audit --no-fund --no-save ./bitpont-sdk-*.tgz
+          cp -R node_modules/@bitpont/sdk/examples ./examples
+          node --test
+          "$GITHUB_WORKSPACE/node_modules/.bin/tsc" -p tsconfig.json
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_owner == 'bitpont'
