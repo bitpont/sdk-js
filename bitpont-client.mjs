@@ -308,7 +308,9 @@ function validBatchItem(item,read){
 function snapshotReads(requests,limit=120){
  if(!Array.isArray(requests)||requests.length<1||requests.length>limit)throw Error('Supply 1 to '+limit+' independent read requests');
  const ids=new Set();
- return requests.map(r=>{
+ // map() would skip empty slots, which become null on the wire.
+ return Array.from({length:requests.length},(_,index)=>{
+  const r=requests[index];
   if(!r||typeof r.id!=='string'||!/^[-a-zA-Z0-9_]{1,64}$/.test(r.id)||ids.has(r.id)||
      Object.keys(r).some(k=>!['id','resource','params'].includes(k)))
    throw Error('Each read needs a unique ID and only id, resource and params fields');

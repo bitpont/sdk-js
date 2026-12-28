@@ -107,3 +107,18 @@ test('a valid mixed batch retains an item error even when it cannot be retried',
   assert.deepEqual(page.results, results)
   assert.equal(calls(), 1)
 })
+
+test('sparse input fails before sending even the first complete chunk', async () => {
+  const reads = Array.from({ length: 6 }, (_, i) => ({ ...read, id: 'item-' + i }))
+  const first = { results: reads.map(({ id }) => ({ ...ok, id })) }
+  reads.length = 7
+  for (const run of [
+    client => client.batch([read, , { ...read, id: 'last' }]),
+    client => client.batches(reads).next(),
+    client => client.batchAll(reads)
+  ]) {
+    const { client, calls } = fixture(first)
+    await assert.rejects(run(client), /Each read needs a unique ID/)
+    assert.equal(calls(), 0)
+  }
+})
