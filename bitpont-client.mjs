@@ -241,29 +241,50 @@ export class BitpontClient {
  }
  async *pages(resource,params={},options={}){
   const {maxPages=100,...requestOptions}=options;if(!Number.isInteger(maxPages)||maxPages<1||maxPages>1000)throw Error('Invalid pagination limit');
-  let nextParams={...params};const seen=new Set();
+  let nextParams={...params},previousField;const seen=new Set();
   for(let page=0;page<maxPages;page++){
-   const result=await this.read(resource,nextParams,requestOptions);yield result;
+   const result=await this.read(resource,nextParams,requestOptions);
+   // The caller owns the returned object. Keep only the original scalar
+   // continuation values so edits between next() calls cannot redirect the scan.
+   const {pagination,requestId}=result;
+   const {requestParameter:field,next:token}=pagination??{};
+   const scanId=pagination?.continuation?.scanId;
+   const {startTime,endTime,stalled}=result.data;
+   yield result;
+   const stopped=message=>new BitpontApiError(message,{code:'PAGINATION_STALLED',requestId});
    const history=resource==='hyperliquid.history';
-   if(history&&result.data?.stalled)throw new BitpontApiError('History is incomplete at a saturated timestamp',{code:'PAGINATION_STALLED'});
-   if(!result.pagination||result.pagination.next===null)return;
-   const next=String(result.pagination.next),field=result.pagination.requestParameter;
+   if(history&&stalled)throw stopped('History is incomplete at a saturated timestamp');
+   if(pagination==null||token===null)return;
+   if(previousField!==undefined&&previousField!==field)throw stopped('Pagination field changed');
+   previousField=field;
+   if(typeof token==='string'?(!token||/[\u0000-\u001f]/.test(token)):(!Number.isSafeInteger(token)||token<0))
+    throw stopped('Invalid pagination token');
+   const next=String(token);
    if(history){
-    const {startTime,endTime}=result.data;
     if(field!=='startTime'||!Number.isSafeInteger(startTime)||!Number.isSafeInteger(endTime)||
        !/^\d+$/.test(next)||!Number.isSafeInteger(Number(next))||Number(next)<=startTime||Number(next)>endTime||
        nextParams.endTime!==undefined&&Number(nextParams.endTime)!==endTime||
        nextParams.startTime!==undefined&&Number(nextParams.startTime)!==startTime)
-     throw new BitpontApiError('Invalid history continuation',{code:'PAGINATION_STALLED'});
+     throw stopped('Invalid history continuation');
     nextParams={...nextParams,endTime:String(endTime)};
-   }else if(!['cursor','skip','page'].includes(field))throw new BitpontApiError('Unknown pagination field',{code:'PAGINATION_STALLED'});
+   }else if(!['cursor','skip','page'].includes(field))throw stopped('Unknown pagination field');
    // Include the starting position so a cycle cannot yield the first page twice.
    const current=nextParams[field]??(field==='page'?'1':field==='skip'?'0':'');
+   if(field==='page'){
+    const limit=resource==='evm-wallet.balances'?1000:resource==='evm-limit.orders'?100:10000;
+    const pageNumber=/^[1-9][0-9]{0,4}$/;
+    if(!pageNumber.test(current)||!pageNumber.test(next)||Number(next)>limit||Number(next)<=Number(current))
+     throw stopped('Invalid or non-advancing page number');
+   }else if(field==='skip'){
+    // The hosted API permits up to 78 decimal digits. Never round a skip offset.
+    const offset=/^(0|[1-9][0-9]{0,77})$/;
+    if(!offset.test(next)||!offset.test(current)||BigInt(next)<=BigInt(current))
+     throw stopped('Invalid or non-advancing skip offset');
+   }
    seen.add(field+':'+current);
-   if(seen.has(field+':'+next))throw new BitpontApiError('Pagination did not advance',{code:'PAGINATION_STALLED'});
+   if(seen.has(field+':'+next))throw stopped('Pagination did not advance');
    if(resource==='jupiter-lending.portfolio'){
-    const scanId=result.pagination.continuation?.scanId;
-    if(typeof scanId!=='string'||!/^[a-f0-9]{64}$/.test(scanId)||nextParams.scanId&&nextParams.scanId!==scanId)throw new BitpontApiError('Lending position snapshot changed',{code:'PAGINATION_STALLED'});
+    if(typeof scanId!=='string'||!/^[a-f0-9]{64}$/.test(scanId)||nextParams.scanId&&nextParams.scanId!==scanId)throw stopped('Lending position snapshot changed');
     nextParams.scanId=scanId;
    }
    nextParams={...nextParams,[field]:next};

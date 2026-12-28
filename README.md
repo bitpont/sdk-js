@@ -77,7 +77,9 @@ Use `batch()` for one to six reads in a single request. For up to 120 reads, use
 
 Give each request in `batch()`, `batches()` or `batchAll()` a unique string `id`, a string `resource` and a `params` object. As in `read()`, use strings for parameter values except for the optional boolean `credit` flag on `aave.account`.
 
-When the API points back to a page or cursor already visited, `pages()` throws `PAGINATION_STALLED` before requesting it again. Keep the results already received and inspect the continuation before resuming.
+In this checkout, `pages()` preserves the server's continuation before yielding a result. Editing a returned object cannot change the next request. Repeated, malformed or backward positions and changes of pagination field raise `PAGINATION_STALLED` when you ask for the next page. Keep the pages already received and use the error's `requestId` to investigate. No additional request is sent for the rejected position.
+
+Page numbers increase within the [resource limits](https://www.bitpont.com/api/v1/resources). The maximum is 1,000 for `evm-wallet.balances`, 100 for `evm-limit.orders` and 10,000 for the other numbered resources. The SDK compares decimal `skip` offsets exactly, including values larger than JavaScript's safe integer range. Cursor strings remain opaque.
 
 ## Develop
 
