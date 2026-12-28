@@ -42,6 +42,13 @@ const gatewayErrors = new Map([
 ]);
 const hostedApi='https://www.bitpont.com/api/v1';
 const batchLimit=6;
+// Keep in sync with ResourceParams['transactions.status']. Other actions
+// have their own network constraints.
+const transactionNetworks=new Set([
+ 'ethereum','base','arbitrum','optimism','polygon','bnb','avalanche',
+ 'etherlink','megaeth','robinhood','hyperevm','monad','linea','sonic',
+ 'unichain','berachain','sei','plasma','cronos','arc'
+]);
 export class BitpontClient {
  constructor({apiKey,publicAccess=apiKey===undefined,workspace,baseUrl=hostedApi,timeoutMs=30000,retries=1,fetchImpl=fetch}={}){
   if(typeof window!=='undefined')throw Error('Use the Bitpont SDK in a server. Never expose an API key in browser code.');
@@ -209,7 +216,7 @@ export class BitpontClient {
  async *#watchTransaction(params,options){
   const {intervalMs=5000,maxPolls=60,confirmations=1,...requestOptions}=options;
   if(!Number.isInteger(intervalMs)||intervalMs<1000||intervalMs>60000||!Number.isInteger(maxPolls)||maxPolls<1||maxPolls>120||!Number.isInteger(confirmations)||confirmations<1||confirmations>64)throw Error('Invalid transaction polling limits');
-  if(!params||!['ethereum','base','arbitrum','optimism','polygon','bnb','avalanche'].includes(params.network)||(typeof params.hash!=='string'||!/^0x[0-9a-fA-F]{64}$/.test(params.hash))||Object.keys(params).some(k=>!['network','hash'].includes(k)))throw Error('Use an exact network and transaction hash');
+  if(!params||!transactionNetworks.has(params.network)||(typeof params.hash!=='string'||!/^0x[0-9a-fA-F]{64}$/.test(params.hash))||Object.keys(params).some(k=>!['network','hash'].includes(k)))throw Error('Use an exact network and transaction hash');
   let last;
   for(let poll=0;poll<maxPolls;poll++){
    last=await this.read('transactions.status',params,requestOptions);const data=last.data;
