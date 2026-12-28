@@ -41,6 +41,7 @@ const gatewayErrors = new Map([
  [504, {code:'GATEWAY_TIMEOUT', error:'Bitpont gateway timed out waiting for an upstream response.'}]
 ]);
 const hostedApi='https://www.bitpont.com/api/v1';
+const batchLimit=6;
 export class BitpontClient {
  constructor({apiKey,publicAccess=apiKey===undefined,workspace,baseUrl=hostedApi,timeoutMs=30000,retries=1,fetchImpl=fetch}={}){
   if(typeof window!=='undefined')throw Error('Use the Bitpont SDK in a server. Never expose an API key in browser code.');
@@ -168,14 +169,13 @@ export class BitpontClient {
   return this.request('/read/'+resource+'?'+new URLSearchParams(params),options);
  }
  async batch(requests,options={}){
-  const reads=snapshotReads(requests);
+  const reads=snapshotReads(requests,batchLimit);
   const response=await this.request('/read/batch',{...options,method:'POST',body:{requests:reads}});
+  const requestId=typeof response?.requestId==='string'&&response.requestId.trim()?response.requestId:null;
   const results=response?.results;
-  if(!Array.isArray(results)||results.length!==reads.length||
-     results.some((r,i)=>!r||r.id!==reads[i].id||r.resource!==reads[i].resource))
-   throw new BitpontApiError('Batch response identities do not match',{code:'INVALID_RESPONSE',requestId:response?.requestId});
-  if(results.some(r=>r.status===200&&(r.data===undefined||r.data===null)))
-   throw new BitpontApiError('Batch success is missing data',{code:'INVALID_RESPONSE',requestId:response.requestId});
+  if(!requestId||typeof response.complete!=='boolean'||!Array.isArray(results)||
+     results.length!==reads.length||results.some((r,i)=>!validBatchItem(r,reads[i])))
+   throw new BitpontApiError('Invalid batch response',{code:'INVALID_RESPONSE',requestId});
   const complete=response.complete===true&&results.every(r=>r.status===200&&r.state==='available');
   return {...response,complete};
  }
@@ -191,8 +191,8 @@ export class BitpontClient {
  prepareTreasuryPayments(input,options={}){return this.request('/transactions/treasury/payments/prepare',{...options,method:'POST',body:input});}
  async *batches(requests,options={}){
   const snapshot=snapshotReads(requests);
-  for(let offset=0;offset<snapshot.length;offset+=6){
-   const chunk=snapshot.slice(offset,offset+6),response=await this.batch(chunk,options);
+  for(let offset=0;offset<snapshot.length;offset+=batchLimit){
+   const chunk=snapshot.slice(offset,offset+batchLimit),response=await this.batch(chunk,options);
    yield {offset,nextOffset:offset+chunk.length,total:snapshot.length,requestId:response.requestId,complete:response.complete,results:response.results};
   }
  }
@@ -297,8 +297,16 @@ function validateRead(resource,params){
  }
 }
 
-function snapshotReads(requests){
- if(!Array.isArray(requests)||requests.length<1||requests.length>120)throw Error('Supply 1 to 120 independent read requests');
+function validBatchItem(item,read){
+ if(!item||item.id!==read.id||item.resource!==read.resource)return false;
+ if(item.status===200)return ['available','partial','stale'].includes(item.state)&&
+  item.data!==null&&typeof item.data==='object'&&!Array.isArray(item.data);
+ return Number.isInteger(item.status)&&item.status>=400&&typeof item.error==='string'&&
+  typeof item.code==='string'&&typeof item.retryable==='boolean';
+}
+
+function snapshotReads(requests,limit=120){
+ if(!Array.isArray(requests)||requests.length<1||requests.length>limit)throw Error('Supply 1 to '+limit+' independent read requests');
  const ids=new Set();
  return requests.map(r=>{
   if(!r||typeof r.id!=='string'||!/^[-a-zA-Z0-9_]{1,64}$/.test(r.id)||ids.has(r.id)||
