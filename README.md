@@ -73,6 +73,8 @@ For swaps and bridges, review the [current route fees](https://www.bitpont.com/f
 
 ## Batch reads and pagination in this checkout
 
+Use `batch()` for one to six reads in a single request. For up to 120 reads, use `batches()` to process each group of six as it arrives or `batchAll()` to collect the results in order. A malformed response raises `INVALID_RESPONSE`. Valid item errors and partial or stale data remain available with `complete: false`.
+
 Give each request in `batch()`, `batches()` or `batchAll()` a unique string `id`, a string `resource` and a `params` object. As in `read()`, use strings for parameter values except for the optional boolean `credit` flag on `aave.account`.
 
 When the API points back to a page or cursor already visited, `pages()` throws `PAGINATION_STALLED` before requesting it again. Keep the results already received and inspect the continuation before resuming.
