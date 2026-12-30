@@ -52,7 +52,7 @@ Select **Base** in [Bitpont Earn](https://www.bitpont.com/earn/explore/). To ins
 
 ## Check a USDC invoice in your browser
 
-Review a USDC bridge from Arbitrum to [Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket), [Ethereum](https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/#bridgeTicket), [Polygon](https://www.bitpont.com/bridge/arbitrum/usdc/polygon/usdc/#bridgeTicket) or [Avalanche](https://www.bitpont.com/bridge/arbitrum/usdc/avalanche/usdc/#bridgeTicket) on Bitpont. Enter the amount there for a fresh quote.
+Review a USDC bridge from Arbitrum to [Base](https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/#bridgeTicket), [Ethereum](https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/#bridgeTicket), [Polygon](https://www.bitpont.com/bridge/arbitrum/usdc/polygon/usdc/#bridgeTicket), [Avalanche](https://www.bitpont.com/bridge/arbitrum/usdc/avalanche/usdc/#bridgeTicket) or [Solana](https://www.bitpont.com/bridge/arbitrum/usdc/solana/usdc/#bridgeTicket) on Bitpont. Enter the amount there for a fresh quote.
 
 To compare the minimum with a private payment target, run `node examples/bridge-invoice/server.mjs` from the repository root with Node.js 24.2+. Open the local URL and request an estimate. The [invoice example](examples/bridge-invoice/) checks the direct deBridge recipient, referral code and positive Bitpont fee amount. When the estimate expires, the amounts clear and the selected market stays available. The target stays in your browser.
 

@@ -23,8 +23,11 @@ function integer(value) {
 }
 
 function matches(asset, identity) {
-  return asset?.chainId === identity.chain && asset.address?.toLowerCase() === identity.token &&
-    asset.symbol === 'USDC' && asset.isNative === false && asset.decimals === 6
+  if (asset?.chainId !== identity.chain || typeof asset.address !== 'string') return false
+  // EVM contract addresses are case-insensitive; a Solana mint is not.
+  const address = identity.chain.startsWith('evm:') ? asset.address.toLowerCase() : asset.address
+  return address === identity.token && asset.symbol === 'USDC' &&
+    asset.isNative === false && asset.decimals === 6
 }
 
 const unavailable = new Set(['partial', 'stale', 'degraded', 'expired', 'unavailable', 'pending', 'error'])

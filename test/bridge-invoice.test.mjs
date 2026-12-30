@@ -58,7 +58,8 @@ test('fixed route, no wallet and no invoice data in the request', () => {
 
 const addedDestinations = [
   ['polygon', 'evm:137', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
-  ['avalanche', 'evm:43114', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e']
+  ['avalanche', 'evm:43114', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e'],
+  ['solana', 'solana:mainnet', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v']
 ]
 
 for (const [destination, chainId, address] of addedDestinations) {
@@ -84,11 +85,30 @@ for (const [destination, chainId, address] of addedDestinations) {
   })
 }
 
+test('Solana mint identity is case-sensitive and mainnet-specific', () => {
+  const selection = { ...fields, destination: 'solana' }
+  const reply = sample(now, selection)
+  const destination = reply.data.destination
+  assert.equal(summarize(reply, selection, now).fee, '0.40')
+  for (const patch of [
+    { address: destination.address.toLowerCase() },
+    { address: destination.address.toUpperCase() },
+    { address: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' },
+    { chainId: 'solana:devnet' }, { chainId: 'evm:42161' }, { isNative: true },
+    { address: 123 }, { symbol: 'USDT' }
+  ]) {
+    assert.throws(() => summarize({ ...reply, data: { ...reply.data, destination: { ...destination, ...patch } } }, selection, now), /No matching/)
+  }
+  const base = sample()
+  base.data.destination.address = base.data.destination.address.toUpperCase()
+  assert.equal(summarize(base, fields, now).fee, '0.40')
+})
+
 test('all displayed destinations are allowed and unsupported identities are not offered', async () => {
   const markup = await readFile(new URL('../examples/bridge-invoice/index.html', import.meta.url), 'utf8')
   assert.deepEqual([...markup.matchAll(/<option value="([^"]+)">/g)].map(match => match[1]),
-    ['base', 'ethereum', 'polygon', 'avalanche'])
-  for (const destination of ['bnb', 'optimism', 'linea', 'solana', 'constructor', 'polygon?invoice=1']) {
+    ['base', 'ethereum', 'polygon', 'avalanche', 'solana'])
+  for (const destination of ['bnb', 'optimism', 'linea', 'solana:devnet', 'constructor', 'polygon?invoice=1']) {
     assert.throws(() => input({ ...fields, destination }))
   }
 })

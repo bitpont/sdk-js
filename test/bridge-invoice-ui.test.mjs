@@ -95,6 +95,23 @@ test('changing between Polygon and Avalanche clears the quote and keeps only the
   assert.equal(node('open').href, route('avalanche') + '#bridgeTicket')
 })
 
+test('Solana selection keeps invoice data local and rejects stale EVM results', async t => {
+  const { node, submit, request } = await form(t)
+  await submit(200)
+  node('destination').value = 'solana'
+  node('destination').input()
+  empty(node, 'solana')
+  await submit(200, { url: route('base') })
+  empty(node, 'solana')
+  await submit(200)
+  assert.equal(node('fee').textContent, '0.40 USDC')
+  assert.deepEqual(JSON.parse(request.mock.calls[2].arguments[1].body), { send: '100', destination: 'solana' })
+  node('due').value = '101'
+  node('due').input()
+  assert.match(node('status').textContent, /below target/)
+  assert.equal(request.mock.callCount(), 3)
+})
+
 test('partial, unavailable or mismatched responses cannot supply an estimate or change the link', async t => {
   const { node, submit } = await form(t)
   for (const status of [202, 206, 429, 502]) {
