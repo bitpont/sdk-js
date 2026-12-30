@@ -1,16 +1,13 @@
 import { usdc, compareMinimum, formatUnits } from './amounts.mjs'
+import { destinationFor } from './routes.mjs'
 
 const byId = id => document.getElementById(id)
 const show = (id, value) => { byId(id).textContent = value }
 // A public market is independent of the estimate. Never take the link from a response.
-const routes = new Map([
-  ['base', 'https://www.bitpont.com/bridge/arbitrum/usdc/base/usdc/'],
-  ['ethereum', 'https://www.bitpont.com/bridge/arbitrum/usdc/ethereum/usdc/']
-])
 let quote, timer
 
 function updateRoute() {
-  const url = routes.get(byId('destination').value)
+  const url = destinationFor(byId('destination').value)?.url
   const link = byId('open')
   link.hidden = !url
   if (url) link.href = url + '#bridgeTicket'
@@ -63,7 +60,8 @@ byId('form').addEventListener('submit', async event => {
   if (byId('submit').disabled) return
   clear('Checking the direct route…', 'Waiting')
   try {
-    if (!routes.has(destination)) throw Error('Choose Base or Ethereum.')
+    const route = destinationFor(destination)
+    if (!route) throw Error('Choose a supported destination.')
     usdc(send)
     usdc(byId('due').value)
     fields.forEach(node => { node.disabled = true })
@@ -80,7 +78,7 @@ byId('form').addEventListener('submit', async event => {
     if (send !== byId('send').value || destination !== byId('destination').value) {
       return clear('Request a new estimate for these details.')
     }
-    if (data.url !== routes.get(destination) ||
+    if (data.url !== route.url ||
         !Number.isSafeInteger(data.expiresAt)) throw Error('Check the local response.')
     quote = data
     show('minimum', formatUnits(BigInt(data.minimum)) + ' USDC')

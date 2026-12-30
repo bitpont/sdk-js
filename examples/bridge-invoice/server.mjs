@@ -7,7 +7,8 @@ const pages = new Map([
   ['/', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
   ['/app.mjs', ['app.mjs', 'text/javascript']],
-  ['/amounts.mjs', ['amounts.mjs', 'text/javascript']]
+  ['/amounts.mjs', ['amounts.mjs', 'text/javascript']],
+  ['/routes.mjs', ['routes.mjs', 'text/javascript']]
 ])
 
 export function demoServer(client = new BitpontClient({

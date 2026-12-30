@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { readFile } from 'node:fs/promises'
 import { usdc, compareMinimum, formatUnits } from '../examples/bridge-invoice/amounts.mjs'
 import { input, summarize } from '../examples/bridge-invoice/quote.mjs'
 import { demoServer } from '../examples/bridge-invoice/server.mjs'
@@ -9,13 +10,14 @@ const fields = { send: '100', destination: 'base' }
 const request = input(fields)
 const asset = (chainId, address) => ({ chainId, address, decimals: 6, isNative: false, symbol: 'USDC' })
 const now = 1700000000000
-function sample(t = now) {
+function sample(t = now, selection = fields) {
+  const request = input(selection)
   return {
     resource: 'agent.bridgeQuote', state: 'available', servedAt: t, freshness: 'unknown',
     data: {
       amount: '100000000', outAmount: '99600000', minOut: '99499999', provider: 'debridge',
       quoteId: 'private-test-value', source: asset(request.sourceChain, request.from),
-      destination: asset(request.destinationChain, request.to), reviewUrl: '/bridge/arbitrum/usdc/base/usdc/',
+      destination: asset(request.destinationChain, request.to), reviewUrl: '/bridge/arbitrum/usdc/' + selection.destination + '/usdc/',
       executable: false, submitted: false, warning: null, expiresAt: t + 30000,
       fee: { basis: 'source-input', bps: 40, sourceAsset: request.from, chainId: request.sourceChain,
         referralCode: 33127, recipient: '0x780f073c511C72fd49ead763F75e89a68B3075D9',
@@ -51,6 +53,43 @@ test('fixed route, no wallet and no invoice data in the request', () => {
   }
   for (const bad of [{ destination: 'toString' },{ destination: 'arc' },{ due: '1' },{ wallet: 'anything' }]) {
     assert.throws(() => input({ ...fields, ...bad }))
+  }
+})
+
+const addedDestinations = [
+  ['polygon', 'evm:137', '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359'],
+  ['avalanche', 'evm:43114', '0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e']
+]
+
+for (const [destination, chainId, address] of addedDestinations) {
+  test(destination + ' uses exact native USDC and the same fee and minimum checks', () => {
+    const selection = { send: '100', destination }
+    const req = input(selection)
+    const path = '/bridge/arbitrum/usdc/' + destination + '/usdc/'
+    assert.deepEqual(req, { ...request, destinationChain: chainId, to: address })
+    const reply = sample(now, selection)
+    const view = summarize(reply, selection, now)
+    assert.equal(view.url, 'https://www.bitpont.com' + path)
+    assert.equal(view.fee, '0.40')
+    assert.equal(compareMinimum(view.minimum, '99.50'), '0.000001 USDC below target')
+    for (const patch of [
+      { destination: { ...reply.data.destination, address: request.to } },
+      { destination: { ...reply.data.destination, chainId: 'evm:8453' } },
+      { destination: { ...reply.data.destination, decimals: 18 } },
+      { reviewUrl: '/bridge/arbitrum/usdc/base/usdc/' },
+      { fee: { ...reply.data.fee, bps: 0 } }
+    ]) {
+      assert.throws(() => summarize({ ...reply, data: { ...reply.data, ...patch } }, selection, now), /No matching/)
+    }
+  })
+}
+
+test('all displayed destinations are allowed and unsupported identities are not offered', async () => {
+  const markup = await readFile(new URL('../examples/bridge-invoice/index.html', import.meta.url), 'utf8')
+  assert.deepEqual([...markup.matchAll(/<option value="([^"]+)">/g)].map(match => match[1]),
+    ['base', 'ethereum', 'polygon', 'avalanche'])
+  for (const destination of ['bnb', 'optimism', 'linea', 'solana', 'constructor', 'polygon?invoice=1']) {
+    assert.throws(() => input({ ...fields, destination }))
   }
 })
 
@@ -154,6 +193,30 @@ async function local(t, agent) {
     body: JSON.stringify(payload)
   })
 }
+
+for (const [destination, chainId, address] of addedDestinations) {
+  test('local ' + destination + ' estimate sends only the selected public route and amount', async t => {
+    const selection = { send: '100', destination }
+    const calls = []
+    const post = await local(t, async (...args) => { calls.push(args); return sample(Date.now(), selection) })
+    const response = await post(selection)
+    assert.equal(response.status, 200)
+    const view = await response.json()
+    assert.equal(view.url, 'https://www.bitpont.com/bridge/arbitrum/usdc/' + destination + '/usdc/')
+    assert.deepEqual(calls, [['bridgeQuote', { ...request, destinationChain: chainId, to: address }]])
+  })
+}
+
+test('local server serves the shared route catalogue without requesting a quote', async t => {
+  const server = demoServer({ agent() { assert.fail('Unexpected quote') } })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const reply = await fetch('http://127.0.0.1:' + server.address().port + '/routes.mjs')
+  assert.equal(reply.status, 200)
+  assert.match(reply.headers.get('content-type'), /text\/javascript/)
+  assert.match(await reply.text(), /export function destinationFor/)
+})
 
 test('local form rejects unrelated origins, hides private fields and limits repeated clicks', async t => {
   const calls = []
