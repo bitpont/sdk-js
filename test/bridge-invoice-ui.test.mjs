@@ -24,7 +24,7 @@ async function form(t) {
   await import('../examples/bridge-invoice/app.mjs?' + encodeURIComponent(t.name))
   const submit = async (status, changes = {}) => {
     request.mock.mockImplementationOnce(async () => Response.json({
-      url: route('base'), minimum: '99499999', fee: '0.40', sourceFee: '0.001',
+      url: route(node('destination').value), minimum: '99499999', fee: '0.40', sourceFee: '0.001',
       estimate: '99.60', freshness: 'unknown', expiresAt: Date.now() + 1200, ...changes
     }, { status }))
     await node('form').submit({ preventDefault() {} })
@@ -74,6 +74,42 @@ test('expiry clears amounts even on a click between timer ticks and allows a fre
   await submit(200)
   t.mock.timers.tick(1600)
   empty(node, 'base')
+})
+
+test('changing between Polygon and Avalanche clears the quote and keeps only the selected hosted link', async t => {
+  const { node, submit, request } = await form(t)
+  node('destination').value = 'polygon'
+  node('destination').input()
+  empty(node, 'polygon')
+  await submit(200)
+  assert.equal(node('fee').textContent, '0.40 USDC')
+  assert.deepEqual(JSON.parse(request.mock.calls[0].arguments[1].body), { send: '100', destination: 'polygon' })
+  node('destination').value = 'avalanche'
+  node('destination').input()
+  empty(node, 'avalanche')
+  await submit(200, { url: route('polygon') })
+  empty(node, 'avalanche')
+  await submit(200)
+  assert.equal(node('fee').textContent, '0.40 USDC')
+  assert.deepEqual(JSON.parse(request.mock.calls[2].arguments[1].body), { send: '100', destination: 'avalanche' })
+  assert.equal(node('open').href, route('avalanche') + '#bridgeTicket')
+})
+
+test('Solana selection keeps invoice data local and rejects stale EVM results', async t => {
+  const { node, submit, request } = await form(t)
+  await submit(200)
+  node('destination').value = 'solana'
+  node('destination').input()
+  empty(node, 'solana')
+  await submit(200, { url: route('base') })
+  empty(node, 'solana')
+  await submit(200)
+  assert.equal(node('fee').textContent, '0.40 USDC')
+  assert.deepEqual(JSON.parse(request.mock.calls[2].arguments[1].body), { send: '100', destination: 'solana' })
+  node('due').value = '101'
+  node('due').input()
+  assert.match(node('status').textContent, /below target/)
+  assert.equal(request.mock.callCount(), 3)
 })
 
 test('partial, unavailable or mismatched responses cannot supply an estimate or change the link', async t => {
