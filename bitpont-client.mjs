@@ -221,7 +221,7 @@ export class BitpontClient {
   for(let poll=0;poll<maxPolls;poll++){
    last=await this.read('transactions.status',params,requestOptions);const data=last.data;
    if(!data||data.hash!==params.hash.toLowerCase()||data.network!==params.network||!['not-found','pending','included','reverted'].includes(data.status)||!Number.isInteger(data.confirmations)||data.confirmations<0)throw new BitpontApiError('Transaction status identity or state is invalid',{code:'INVALID_RESPONSE',requestId:last.requestId});
-   const terminal=last.state==='available'&&(data.status==='included'||data.status==='reverted')&&data.confirmations>=confirmations;
+   const terminal=last.state==='available'&&last.freshness!=='stale'&&(data.status==='included'||data.status==='reverted')&&data.confirmations>=confirmations;
    yield last;
    if(terminal)return;
    if(poll+1<maxPolls)await waitForRead(intervalMs,requestOptions.signal);
