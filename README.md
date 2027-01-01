@@ -58,6 +58,9 @@ node examples/sol-perp.mjs
 
 # Target 100 USDC in the Solana wallet, current balance 25, proposed Arbitrum input 80
 node examples/sol-perp.mjs --quote 100 25 80
+
+# The wallet already meets the target. Check the market without a bridge quote.
+node examples/sol-perp.mjs --quote 100 100 0
 ```
 
 In the second example the wallet needs 75 USDC. Only a positive gap triggers a [Bitpont bridge quote](https://www.bitpont.com/bridge/arbitrum/usdc/solana/usdc/). The SDK sends the proposed input, route and slippage setting. The target and balance stay local. For integrations, import `reviewSolPerp` from the example and pass `{ targetUsdc: '100', walletUsdc: '25', sendUsdc: '80' }` to avoid putting balances in shell history.

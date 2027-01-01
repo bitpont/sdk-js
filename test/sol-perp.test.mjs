@@ -74,6 +74,28 @@ test('market-only and already funded wallets skip the bridge', async () => {
   }
 })
 
+test('a funded wallet can propose zero input without requesting a bridge quote', async () => {
+  for (const [walletUsdc, sendUsdc] of [['100', '0'], ['100.000001', '0.000000']]) {
+    const stub = fixture()
+    const result = await reviewSolPerp({ ...plan, walletUsdc, sendUsdc }, stub)
+    assert.equal(result.walletGapUsdc, '0.00')
+    assert.equal(result.bridge, undefined)
+    assert.equal(stub.calls.length, 3)
+    assert.ok(stub.calls.every(url => !url.includes('/bridge/quote')))
+  }
+})
+
+test('zero cannot cover a one-unit shortfall and invalid inputs still fail before any request', async () => {
+  for (const [walletUsdc, sendUsdc] of [
+    ['99.999999', '0'], ['99.999999', '0.000000'], ['100', 0], ['100', '00'],
+    ['100', '0.0000000'], ['100', '0e0'], ['100', '-1'], ['100', undefined]
+  ]) {
+    const stub = fixture()
+    await assert.rejects(reviewSolPerp({ ...plan, walletUsdc, sendUsdc }, stub))
+    assert.equal(stub.calls.length, 0)
+  }
+})
+
 test('compare only the minimum to the private wallet gap, preserving one micro-USDC', async () => {
   const stub = fixture()
   const result = await reviewSolPerp(plan, stub)

@@ -45,16 +45,22 @@ async function phoenix(path, fetchImpl) {
   return { data: await response.json(), date: Date.parse(response.headers.get('date')) }
 }
 
+function isZeroUsdc(value) {
+  return typeof value === 'string' && /^0(?:\.0{1,6})?$/.test(value)
+}
+
 // The SDK's solana-perps.markets read identifies a different program. Never join by symbol alone.
 export async function reviewSolPerp(plan, { fetchImpl = fetch } = {}) {
   let gap, fields, request
   if (plan !== undefined) {
     const target = usdc(plan.targetUsdc)
-    const balance = typeof plan.walletUsdc === 'string' && /^0(?:\.0{1,6})?$/.test(plan.walletUsdc)
-      ? 0n : usdc(plan.walletUsdc)
+    const balance = isZeroUsdc(plan.walletUsdc) ? 0n : usdc(plan.walletUsdc)
     gap = target > balance ? target - balance : 0n
-    fields = { send: plan.sendUsdc, destination: 'solana' }
-    request = input(fields)
+    // A fully funded wallet needs no bridge input. Still validate all other amounts.
+    if (gap > 0n || !isZeroUsdc(plan.sendUsdc)) {
+      fields = { send: plan.sendUsdc, destination: 'solana' }
+      request = input(fields)
+    }
   }
 
   const [snapshot, latest] = await Promise.all([
