@@ -44,6 +44,26 @@ Use the same client for any one of these public reads. The browser links return 
 
 Use the [resource catalog](https://www.bitpont.com/api/v1/resources) for parameters and pagination. Check [request limits](https://www.bitpont.com/developers/free-access/) before scheduling calls.
 
+## Check SOL-PERP and a Solana USDC shortfall
+
+The [SOL-PERP ticket on Bitpont](https://www.bitpont.com/perps/markets/sol-perp/) uses Phoenix. Its program and market account distinguish it from other Solana perpetuals, including the Velocity data returned by `solana-perps.markets`. The [example](examples/sol-perp.mjs) checks the [Phoenix exchange snapshot](https://docs.phoenix.trade/api/exchange/get-exchange-snapshot) and [latest SOL stats](https://docs.phoenix.trade/api/exchange/get-latest-market-stats-by-symbol) directly. These two public requests carry no Bitpont headers. The example rejects data older than 30 seconds and stops if the program, account, USDC mint or reviewed contract terms change.
+
+The example also reads Bitpont's live ticket and matches the contract identifier and exchange program before offering a quote. If the page changes and those checks fail, review the market again. Phoenix access may be restricted. Check eligibility before funding. The [Bitpont fee schedule](https://www.bitpont.com/fees/#section-5) lists a 0.02% fee on filled value for Solana perpetuals, separate from venue charges and funding. Check current terms on the ticket.
+
+Run either command in this checkout with Node.js 24.2 or newer.
+
+```sh
+# Market identity, mark and oracle prices, signed hourly funding and account access restrictions
+node examples/sol-perp.mjs
+
+# Target 100 USDC in the Solana wallet, current balance 25, proposed Arbitrum input 80
+node examples/sol-perp.mjs --quote 100 25 80
+```
+
+In the second example the wallet needs 75 USDC. Only a positive gap triggers a [Bitpont bridge quote](https://www.bitpont.com/bridge/arbitrum/usdc/solana/usdc/). The SDK sends the proposed input, route and slippage setting. The target and balance stay local. For integrations, import `reviewSolPerp` from the example and pass `{ targetUsdc: '100', walletUsdc: '25', sendUsdc: '80' }` to avoid putting balances in shell history.
+
+Compare `bridge.minimumUsdc` with `walletGapUsdc` before expiry. The minimum already reflects the included fee. Budget for any additional ETH fee and gas separately. A zero remaining gap only means the quoted minimum covers the planned wallet balance. Check Phoenix access and [trading costs](https://www.bitpont.com/fees/#section-5) before moving funds. Confirm receipt in your own wallet, keep SOL for fees and review the [separate USDC deposit](https://www.bitpont.com/perps/learn/usdt-collateral/). The example never connects a wallet, computes required margin or submits a transfer or order.
+
 ## Explore yield on Base
 
 Select **Base** in [Bitpont Earn](https://www.bitpont.com/earn/explore/). To inspect the market data in Node.js, reuse `api` from the first example and call `await api.read('earn.opportunities', { network: 'base', limit: '5' })`.
