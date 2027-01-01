@@ -9,13 +9,13 @@ const networks = [
   'unichain', 'berachain', 'sei', 'plasma', 'cronos', 'arc'
 ]
 
-function fixture(overrides = {}) {
+function fixture(overrides = {}, freshness) {
   const calls = []
   const client = new BitpontClient({ fetchImpl: async (url, { method }) => {
     calls.push({ url, method })
     const network = new URL(url).searchParams.get('network')
     return Response.json({
-      requestId: 'fixture', resource: 'transactions.status', state: 'available', servedAt: 1700000000001,
+      requestId: 'fixture', resource: 'transactions.status', state: 'available', freshness, servedAt: 1700000000001,
       data: { network, hash: hash.toLowerCase(), status: 'included', confirmations: 2, ...overrides }
     })
   } })
@@ -66,3 +66,15 @@ test('a reverted transaction is terminal only after enough confirmations', async
     assert.equal(calls.length, 1)
   }
 })
+
+for (const status of ['included', 'reverted']) {
+  test('a stale ' + status + ' observation is yielded without ending the watch', async () => {
+    const { client, calls } = fixture({ status }, 'stale')
+    const watcher = client.watchTransaction({ network: 'base', hash }, { maxPolls: 1, confirmations: 2 })
+    const { value } = await watcher.next()
+    assert.equal(value.data.status, status)
+    assert.equal(value.freshness, 'stale')
+    await assert.rejects(watcher.next(), { code: 'POLLING_LIMIT', requestId: 'fixture' })
+    assert.equal(calls.length, 1)
+  })
+}
